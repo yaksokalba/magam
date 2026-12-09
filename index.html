@@ -92,7 +92,7 @@ nav button{flex:1;background:none;color:var(--sub);border-radius:0;padding:14px 
 <section id="v-set" class="hide">
  <div class="card"><h2>AI 설정 (영수증 읽기·발주 분석)</h2>
   <p style="font-size:13px;color:var(--sub);margin:0 0 6px">구글 Gemini 무료 키를 쓰도록 만들었어요. 키는 이 폰 브라우저에만 저장돼요. 키가 없으면 영수증은 직접 입력하고, 발주는 간이 분석으로 동작해요.</p>
-  <label>Gemini API 키</label><input type="password" id="apiKey" placeholder="AIza...">
+  <label>Gemini API 키</label><input type="text" id="apiKey" placeholder="AIza..." autocomplete="off" autocapitalize="off" spellcheck="false"><div style="margin-top:8px;display:flex;gap:8px"><button id="keySave" style="flex:1">키 저장</button><button class="ghost" id="keyDel">키 지우기</button></div><div id="keyStat" style="margin-top:8px;font-size:14px"></div>
   <label>모델 이름</label><input id="model" placeholder="gemini-flash-latest">
   <div style="margin-top:8px"><button class="ghost" id="testAi">연결 테스트</button></div>
  </div>
@@ -325,7 +325,10 @@ function list(){const ks=Object.keys(days).filter(k=>k.startsWith(month)).sort()
 /* ---------- 설정 ---------- */
 $('apiKey').value=set.key;$('model').value=set.model;$('floatAmt').value=set.float||'';$('goal').value=set.goal;$('ordHead').value=set.shop;
 const bind=(id,f,fn=v=>v)=>$(id).onchange=e=>{set[f]=fn(e.target.value);saveSet();$('ordMode').textContent=set.key?'AI 분석 사용 중':'AI 키가 없어 간이 분석으로 동작해요 (설정에서 키를 넣으면 더 정확해요)';render();toast('저장했어요')};
-bind('apiKey','key',v=>v.trim());bind('model','model',v=>v.trim()||'gemini-flash-latest');bind('floatAmt','float',v=>+v||0);bind('goal','goal',v=>+v||35);bind('ordHead','shop',v=>v.trim()||'수라일미');
+const keyStat=()=>{$('keyStat').innerHTML=set.key?`<b class="pos">✔ 저장됨</b> (키 끝 4자리: ${esc(set.key.slice(-4))})`:'<b class="neg">아직 저장된 키가 없어요</b>'};
+const keySave=()=>{set.key=$('apiKey').value.replace(/\s/g,'');saveSet();keyStat();$('ordMode').textContent=set.key?'AI 분석 사용 중':'AI 키가 없어 간이 분석으로 동작해요 (설정에서 키를 넣으면 더 정확해요)';toast(set.key?'키를 저장했어요 ✔':'키가 비어 있어요')};
+$('keySave').onclick=keySave;$('apiKey').addEventListener('input',keySave);$('apiKey').addEventListener('paste',()=>setTimeout(keySave,50));
+$('keyDel').onclick=()=>{set.key='';$('apiKey').value='';saveSet();keyStat();toast('키를 지웠어요')};keyStat();bind('model','model',v=>v.trim()||'gemini-flash-latest');bind('floatAmt','float',v=>+v||0);bind('goal','goal',v=>+v||35);bind('ordHead','shop',v=>v.trim()||'수라일미');
 $('testAi').onclick=async()=>{try{const r=await ai('JSON으로만 답해라: {"ok":true}');toast(r.ok?'AI 연결 성공 ✔':'응답이 이상해요')}catch(e){toast(e.message)}};
 $('bk').onclick=async()=>{const imgs={};for(const k of await idb('keys'))imgs[k]=await idb('get',k);
  dl(`magam-backup-${today()}.json`,JSON.stringify({days,imgs,vendors,prods,set:{...set,key:''}}),'application/json')};
