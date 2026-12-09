@@ -84,6 +84,7 @@ nav button{flex:1;background:none;color:var(--sub);border-radius:0;padding:14px 
   <small style="color:var(--sub)" id="ordMode"></small>
  </div>
  <div id="ordOut"></div>
+ <div id="ordList"></div>
 </section>
 
 <section id="v-ven" class="hide"></section>
@@ -118,6 +119,9 @@ const CATS=['식자재','인건비','임대·관리비','공과금','소모품',
 let days=J('magam.days',{}),vendors=J('magam.vendors',{}),prods=J('magam.prods',{}),
     set=Object.assign({goal:35,float:0,key:'',model:'gemini-flash-latest',shop:'수라일미'},J('magam.set',{}));
 let cur=null;
+let orders=J('magam.orders',[]),alias=J('magam.alias',{}),conv=J('magam.conv',{}),curRes=null;
+const saveOrd=()=>{localStorage.setItem('magam.orders',JSON.stringify(orders));localStorage.setItem('magam.alias',JSON.stringify(alias));localStorage.setItem('magam.conv',JSON.stringify(conv))};
+const fmt=n=>Math.round(n*100)/100,EPS=1e-9;
 const save=()=>{localStorage.setItem('magam.days',JSON.stringify(days))};
 const saveVP=()=>{localStorage.setItem('magam.vendors',JSON.stringify(vendors));localStorage.setItem('magam.prods',JSON.stringify(prods))};
 const saveSet=()=>localStorage.setItem('magam.set',JSON.stringify(set));
@@ -232,7 +236,10 @@ function openReceipt(r,img){
    if(v&&!vendors[v])vendors[v]={phone:''};
    items.forEach(i=>{const k=nk(i.name);if(!k)return;const price=i.price||(i.qty&&i.amount?Math.round(i.amount/i.qty):0);
      prods[k]=Object.assign({name:i.name.trim(),vendor:v,unit:i.unit},prods[k]||{},v?{vendor:v}:{},{unit:i.unit||(prods[k]||{}).unit||'',price:price||(prods[k]||{}).price||0})});
-   saveVP();cur.exps.push(e);autosave();render();$('sheet').style.display='none';toast('저장했어요 · 업체·품목 장부에도 정리됐어요')};
+   saveVP();cur.exps.push(e);autosave();render();
+   const res=v?compare(v,items.map(i=>({name:i.name,qty:i.qty,unit:i.unit}))):null;
+   if(res){curRes=res;drawResult(res);drawOrdList()}
+   else{$('sheet').style.display='none';toast('저장했어요'+(v?' · 대기 중인 발주가 없어 비교는 건너뛰었어요':' · 업체·품목 장부에도 정리됐어요'))}};
  };
  const sync=()=>{R.vendor=$('r_ven').value;R.pay=$('r_pay').value;R.cat=$('r_cat').value;R.total=+$('r_tot').value||0};
  draw();$('sheet').style.display='block';scrollTo(0,0)}
@@ -251,7 +258,7 @@ function parseLocal(t){const out=[];const re=new RegExp(`([가-힣A-Za-z][가-�
   while((m=re.exec(line))){found=true;out.push({name:m[1].trim(),qty:+m[2].replace(',','.'),unit:m[3]||''})}
   if(!found&&line.trim().length>=2&&!/^\d/.test(line.trim()))out.push({name:line.trim(),qty:1,unit:''})});
  return out.filter(i=>i.name.length>=1)}
-let orderItems=[];
+let orderItems=[],savedOrd={};
 $('ordMode').textContent=set.key?'AI 분석 사용 중':'AI 키가 없어 간이 분석으로 동작해요 (설정에서 키를 넣으면 더 정확해요)';
 $('ordGo').onclick=async()=>{const t=$('ordTxt').value.trim();if(!t)return toast('문자를 붙여넣으세요');const b=$('ordGo');busy(b,true,'분석 중…');let items;
  try{if(set.key){const plist=Object.values(prods).map(p=>`${p.name}|${p.vendor||''}`).join('\n')||'(없음)';
@@ -264,8 +271,8 @@ ${plist}
 ${t}`);items=(r.items||[]).map(i=>({name:String(i.name||''),qty:+i.qty||1,unit:i.unit||''}))}
   else items=parseLocal(t)}catch(err){toast(err.message+' → 간이 분석으로 대신 처리');items=parseLocal(t)}
  orderItems=items.filter(i=>i.name).map(i=>{const p=findProd(i.name);return{name:p?p.name:i.name,qty:i.qty,unit:i.unit||(p&&p.unit)||'',vendor:p&&p.vendor||''}});
- busy(b,false);drawOrder()};
-$('ordClr').onclick=()=>{$('ordTxt').value='';orderItems=[];drawOrder()};
+ busy(b,false);savedOrd={};drawOrder()};
+$('ordClr').onclick=()=>{$('ordTxt').value='';orderItems=[];savedOrd={};drawOrder()};
 function drawOrder(){const out=$('ordOut');if(!orderItems.length){out.innerHTML='';return}
  const g={};orderItems.forEach((it,n)=>{(g[it.vendor||'']=g[it.vendor||'']||[]).push(n)});
  const names=Object.keys(vendors);
@@ -276,6 +283,7 @@ function drawOrder(){const out=$('ordOut');if(!orderItems.length){out.innerHTML=
   ${g[v].map(n=>{const i=orderItems[n];return `<div class="ln" data-n="${n}"><input data-f="name" value="${esc(i.name)}"><input data-f="qty" type="number" step="any" value="${i.qty}"><input data-f="unit" value="${esc(i.unit)}">${v?`<button class="del" data-x="${n}">✕</button>`:`<select data-f="vendor">${opts('')}</select>`}</div>`}).join('')}
   ${v?`<label style="margin-top:10px">보낼 문자 (눌러서 고칠 수 있어요)</label><textarea class="sms" data-m="${esc(v)}" style="min-height:150px">${esc(msgFor(v))}</textarea>
   <div style="display:flex;gap:6px;margin-top:8px"><button data-copy="${esc(v)}" style="flex:2;padding:14px">📋 문자 복사</button><button class="ghost" data-sms="${esc(v)}" style="flex:1">문자 앱 열기</button></div>
+  <button class="ghost" data-save="${esc(v)}" style="width:100%;margin-top:6px;padding:13px" ${savedOrd[v]?'disabled':''}>${savedOrd[v]?'✔ 발주 저장됨 (아래 발주 현황)':'💾 발주 저장 (납품 때 영수증과 비교)'}</button>
   <small style="color:var(--sub)">복사 후 문자 앱에서 붙여넣어 보내세요${(vendors[v]||{}).phone?' · '+esc(vendors[v].phone):''}</small>`:''}</div>`).join('');
 }
 const msgFor=v=>{const lines=orderItems.filter(i=>i.vendor===v).map(i=>`${i.name} ${i.qty}${i.unit||''}`);
@@ -287,6 +295,11 @@ $('ordOut').addEventListener('input',ev=>{if(ev.target.classList.contains('sms')
  it[f]=f==='qty'?+ev.target.value||0:ev.target.value});
 $('ordOut').addEventListener('click',async ev=>{const t=ev.target;
  if(t.dataset.x!=null){orderItems.splice(+t.dataset.x,1);drawOrder();return}
+ if(t.dataset.save!=null){const sv=t.dataset.save;
+ const its=orderItems.filter(i=>i.vendor===sv&&i.qty>0).map(i=>({name:i.name,qty:i.qty,unit:i.unit||'',got:0}));
+ if(!its.length)return toast('저장할 품목이 없어요');
+ const id=Date.now();orders.push({id,date:today(),vendor:sv,items:its,status:'wait',log:[]});saveOrd();savedOrd[sv]=id;
+ t.disabled=true;t.textContent='✔ 발주 저장됨 (아래 발주 현황)';drawOrdList();toast('발주를 저장했어요 · 납품 영수증을 찍으면 비교해 드려요');return}
  const v=t.dataset.sms??t.dataset.copy;if(v==null)return;
  const ta=[...document.querySelectorAll('.sms')].find(x=>x.dataset.m===v),msg=ta?ta.value:msgFor(v);
  const copy=async()=>{try{await navigator.clipboard.writeText(msg);return true}catch{try{ta.select();return document.execCommand('copy')}catch{return false}}};
@@ -294,6 +307,80 @@ $('ordOut').addEventListener('click',async ev=>{const t=ev.target;
  else{const ph=(vendors[v]||{}).phone;await copy();
   if(!ph)return toast('복사했어요. 업체·품목 탭에 전화번호를 넣으면 바로 문자창이 열려요');
   location.href=`sms:${ph.replace(/[^\d+]/g,'')}?body=${encodeURIComponent(msg)}`}});
+
+
+/* ---------- 납품 확인 (발주 ↔ 영수증 비교) ---------- */
+const canonKey=n=>nk(alias[nk(n)]||(findProd(n)||{}).name||n);
+const ordById=id=>orders.find(o=>o.id===id);
+const remain=it=>it.qty-(it.got||0);
+function judge(o,idx,rc){
+ const it=o.items[idx],rem=remain(it),rq=+rc.qty||0,base={oid:o.id,idx,rc},u=it.unit||'';
+ if(!rq)return{...base,type:'noqty',text:`${it.name}: 영수증에 수량이 없어요 (주문 ${fmt(rem)}${u})`};
+ let ratio=1;
+ if(it.unit&&rc.unit&&nk(it.unit)!==nk(rc.unit)){
+  const ck=canonKey(it.name)+'|'+nk(it.unit)+'>'+nk(rc.unit);
+  if(conv[ck])ratio=conv[ck];
+  else return{...base,type:'unit',text:`${it.name}: 주문 ${fmt(rem)}${u} ↔ 영수증 ${fmt(rq)}${rc.unit} — 단위가 달라요`};
+ }
+ const exp=rem*ratio;
+ if(Math.abs(rq-exp)<1e-6){it.got=it.qty;return{...base,type:'ok',text:`${it.name} ${fmt(rem)}${u} 일치`}}
+ if(rq<exp){it.got=(it.got||0)+rq/ratio;return{...base,type:'short',text:`${it.name}: 주문 ${fmt(rem)}${u} → 받은 ${fmt(rq)}${rc.unit||''} (부족)`}}
+ it.got=it.qty;return{...base,type:'over',text:`${it.name}: 주문 ${fmt(rem)}${u} → 받은 ${fmt(rq)}${rc.unit||''} (초과)`};
+}
+function compare(v,rcs){
+ const pend=orders.filter(o=>o.vendor===v&&o.status!=='done').sort((a,b)=>a.id-b.id);
+ if(!pend.length)return null;
+ const lines=[],touched=[];
+ rcs.forEach(rc=>{const ck=canonKey(rc.name);let hit=null;
+  for(const o of pend){const i=o.items.findIndex(it=>canonKey(it.name)===ck&&remain(it)>EPS);if(i>=0){hit=[o,i];break}}
+  if(hit){lines.push(judge(hit[0],hit[1],rc));touched.push(hit[0].id+':'+hit[1])}
+  else lines.push({type:'extra',rc,text:`${rc.name} ${fmt(rc.qty)}${rc.unit||''}: 주문에 없는 품목`});
+ });
+ return finalize({vendor:v,lines,touched,base:pend[0].id});
+}
+function finalize(res){
+ let oids=[...new Set(res.touched.map(k=>+k.split(':')[0]))];if(!oids.length)oids=[res.base];
+ res.lines=res.lines.filter(l=>l.type!=='missing');
+ oids.forEach(id=>{const o=ordById(id);o.items.forEach((it,n)=>{
+  if(remain(it)>EPS&&!res.lines.some(l=>l.oid===id&&l.idx===n&&['short','unit','noqty'].includes(l.type)))
+   res.lines.push({type:'missing',oid:id,idx:n,text:`${it.name}: 주문 ${fmt(remain(it))}${it.unit||''} — 영수증에 없음`})})});
+ oids.forEach(id=>{const o=ordById(id);o.status=o.items.every(it=>remain(it)<=EPS)?'done':'check';
+  o.log=res.lines.filter(l=>l.oid===id||l.type==='extra').map(l=>({t:l.type,x:l.text}))});
+ res.oids=oids;res.ok=res.lines.length>0&&res.lines.every(l=>l.type==='ok')&&oids.every(id=>ordById(id).status==='done');
+ saveOrd();return res}
+function drawResult(res){const g=res.ok;
+ const miss=res.lines.map((l,i)=>[l,i]).filter(([l])=>l.type==='missing');
+ $('sheetIn').innerHTML=`<div class="ghd"><h2 style="margin:0;color:var(--main)">납품 확인 · ${esc(res.vendor)}</h2><button class="ghost" id="rx">닫기</button></div>
+ <div style="text-align:center;padding:14px;border-radius:14px;background:${g?'#e3f4e8':'#fde8e6'};margin-bottom:10px"><div style="font-size:46px;line-height:1.1">${g?'🟢':'🔴'}</div><b class="big ${g?'pos':'neg'}">${g?'주문과 모두 일치해요':'확인이 필요해요'}</b></div>
+ ${res.lines.map((l,i)=>`<div class="exp" style="align-items:flex-start"><span>${l.type==='ok'?'🟢':'🔴'}</span><div class="m"><b style="font-weight:600">${esc(l.text)}</b>
+  ${l.type==='unit'?`<button class="ghost" data-act="unit" data-i="${i}" style="margin-top:6px">같은 물건·수량 맞아요</button>`:''}
+  ${l.type==='missing'?`<button class="ghost" data-act="skip" data-i="${i}" style="margin-top:6px">안 받기로 함 (완료 처리)</button>`:''}
+  ${l.type==='extra'&&miss.length?`<select data-act="link" data-i="${i}" style="margin-top:6px"><option value="">주문한 품목 중 같은 물건이면 선택</option>${miss.map(([m,mi])=>`<option value="${mi}">${esc(ordById(m.oid).items[m.idx].name)}</option>`).join('')}</select>`:''}
+ </div></div>`).join('')}
+ <p style="font-size:13px;color:var(--sub)">결과는 아래 발주 현황에도 남아요.</p>`;
+ $('rx').onclick=()=>{$('sheet').style.display='none';drawOrdList()};$('sheet').style.display='block'}
+$('sheetIn').addEventListener('click',ev=>{const a=ev.target.dataset.act;if(!a||a==='link'||!curRes)return;
+ const l=curRes.lines[+ev.target.dataset.i],o=ordById(l.oid),it=o.items[l.idx];
+ if(a==='unit'){const ck=canonKey(it.name)+'|'+nk(it.unit)+'>'+nk(l.rc.unit);conv[ck]=(+l.rc.qty)/remain(it);it.got=it.qty;
+  curRes.lines[+ev.target.dataset.i]={type:'ok',oid:l.oid,idx:l.idx,rc:l.rc,text:`${it.name} 일치 (단위 환산 기억함)`}}
+ if(a==='skip'){it.got=it.qty;curRes.lines.splice(+ev.target.dataset.i,1)}
+ curRes=finalize(curRes);drawResult(curRes);drawOrdList()});
+$('sheetIn').addEventListener('change',ev=>{if(ev.target.dataset.act!=='link'||!curRes||ev.target.value==='')return;
+ const l=curRes.lines[+ev.target.dataset.i],m=curRes.lines[+ev.target.value],o=ordById(m.oid);
+ alias[nk(l.rc.name)]=o.items[m.idx].name;
+ curRes.lines[+ev.target.dataset.i]=judge(o,m.idx,l.rc);curRes.touched.push(m.oid+':'+m.idx);
+ curRes=finalize(curRes);drawResult(curRes);drawOrdList()});
+function drawOrdList(){const el=$('ordList');if(!orders.length){el.innerHTML='';return}
+ const rank={check:0,wait:1,done:2};
+ const list=[...orders].sort((a,b)=>rank[a.status]-rank[b.status]||b.id-a.id).slice(0,40);
+ el.innerHTML=`<div class="card"><h2>발주 현황</h2><small style="color:var(--sub)">🟡 납품 대기 · 🔴 확인 필요 · 🟢 완료 — 납품 영수증을 찍으면 자동으로 비교해요</small></div>`+
+ list.map(o=>{const ic=o.status==='done'?'🟢':o.status==='check'?'🔴':'🟡';
+  return `<div class="card"><div class="ghd"><b>${ic} ${esc(o.vendor)} <small style="color:var(--sub)">${o.date.slice(5)}</small></b><span>${o.status!=='done'?`<button class="ghost" data-od="${o.id}">완료 처리</button> `:''}<button class="del" data-ox="${o.id}">삭제</button></span></div>
+  ${o.items.map(it=>`<div style="display:flex;justify-content:space-between;font-size:14px;padding:3px 0"><span>${remain(it)<=EPS?'✔ ':''}${esc(it.name)}</span><span>${fmt(it.got||0)} / ${fmt(it.qty)}${esc(it.unit||'')}</span></div>`).join('')}
+  ${(o.log||[]).filter(l=>l.t!=='ok').map(l=>`<div class="warn" style="margin-top:6px">${esc(l.x)}</div>`).join('')}</div>`}).join('')}
+$('ordList').addEventListener('click',ev=>{const t=ev.target;
+ if(t.dataset.od){const o=ordById(+t.dataset.od);o.items.forEach(it=>it.got=it.qty);o.status='done';o.log=[];saveOrd();drawOrdList()}
+ if(t.dataset.ox){if(!confirm('이 발주 기록을 삭제할까요?'))return;orders=orders.filter(o=>o.id!==+t.dataset.ox);saveOrd();drawOrdList()}});
 
 /* ---------- 업체·품목 ---------- */
 function drawVen(){const names=Object.keys(vendors).sort();
@@ -331,19 +418,19 @@ $('keySave').onclick=keySave;$('apiKey').addEventListener('input',keySave);$('ap
 $('keyDel').onclick=()=>{set.key='';$('apiKey').value='';saveSet();keyStat();toast('키를 지웠어요')};keyStat();bind('model','model',v=>v.trim()||'gemini-flash-latest');bind('floatAmt','float',v=>+v||0);bind('goal','goal',v=>+v||35);bind('ordHead','shop',v=>v.trim()||'수라일미');
 $('testAi').onclick=async()=>{try{const r=await ai('JSON으로만 답해라: {"ok":true}');toast(r.ok?'AI 연결 성공 ✔':'응답이 이상해요')}catch(e){toast(e.message)}};
 $('bk').onclick=async()=>{const imgs={};for(const k of await idb('keys'))imgs[k]=await idb('get',k);
- dl(`magam-backup-${today()}.json`,JSON.stringify({days,imgs,vendors,prods,set:{...set,key:''}}),'application/json')};
+ dl(`magam-backup-${today()}.json`,JSON.stringify({days,imgs,vendors,prods,orders,alias,conv,set:{...set,key:''}}),'application/json')};
 $('csv').onclick=()=>{const m=$('date').value.slice(0,7);let o='﻿날짜,카드,현금,배달앱,기타,매출합계,지출합계,식자재,순이익,메모\n';
  Object.keys(days).filter(k=>k.startsWith(m)).sort().forEach(k=>{const d=days[k];o+=[k,d.card,d.cash,d.app,d.etc,sales(d),spent(d),food(d),sales(d)-spent(d),'"'+(d.memo||'').replace(/"/g,'""')+'"'].join(',')+'\n'});
  dl(`magam-${m}.csv`,o,'text/csv')};
 $('rs').onchange=async e=>{const f=e.target.files[0];if(!f)return;try{const j=JSON.parse(await f.text());if(!j.days)throw 0;
- if(!confirm('현재 데이터를 백업 파일 내용으로 덮어쓸까요?'))return;days=j.days;save();vendors=j.vendors||vendors;prods=j.prods||prods;saveVP();
+ if(!confirm('현재 데이터를 백업 파일 내용으로 덮어쓸까요?'))return;days=j.days;save();vendors=j.vendors||vendors;prods=j.prods||prods;saveVP();orders=j.orders||orders;alias=j.alias||alias;conv=j.conv||conv;saveOrd();
  for(const k in j.imgs||{})await idb('put',k,j.imgs[k]);if(j.set){set=Object.assign(set,j.set,{key:set.key});saveSet()}toast('복원 완료');load(today())}catch{toast('올바른 백업 파일이 아니에요')}};
 function dl(n,t,m){const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([t],{type:m}));a.download=n;a.click()}
 
 /* ---------- 탭 ---------- */
-function go(v){['today','order','ven','list','set'].forEach(x=>$('v-'+x).classList.toggle('hide',x!==v));document.querySelectorAll('nav button').forEach(b=>b.classList.toggle('on',b.dataset.v===v));if(v==='list')list();if(v==='ven')drawVen();scrollTo(0,0)}
+function go(v){['today','order','ven','list','set'].forEach(x=>$('v-'+x).classList.toggle('hide',x!==v));document.querySelectorAll('nav button').forEach(b=>b.classList.toggle('on',b.dataset.v===v));if(v==='list')list();if(v==='ven')drawVen();if(v==='order')drawOrdList();scrollTo(0,0)}
 document.querySelectorAll('nav button').forEach(b=>b.onclick=()=>go(b.dataset.v));
 $('sub').textContent=new Date().toLocaleDateString('ko-KR',{month:'long',day:'numeric',weekday:'short'});
-load(today());
+load(today());drawOrdList();
 if('serviceWorker'in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
 </script></body></html>
