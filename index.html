@@ -8,122 +8,337 @@
 *{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 -apple-system,"Apple SD Gothic Neo","Noto Sans KR",sans-serif;padding-bottom:84px}
 header{background:var(--main);color:#fff;padding:14px 16px;position:sticky;top:0;z-index:5}
 header h1{margin:0;font-size:18px}header small{opacity:.8}
-main{max-width:640px;margin:0 auto;padding:12px}
+main{max-width:680px;margin:0 auto;padding:12px}
 .card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px;margin-bottom:12px}
 .card h2{margin:0 0 10px;font-size:15px;color:var(--main)}
 label{display:block;font-size:13px;color:var(--sub);margin:8px 0 3px}
 input,select,textarea{width:100%;padding:11px;border:1px solid var(--line);border-radius:10px;font:inherit;background:#fff}
-input[type=number]{text-align:right}
+textarea{min-height:130px}input[type=number]{text-align:right}
 .row{display:grid;grid-template-columns:1fr 1fr;gap:8px}
 button{font:inherit;border:0;border-radius:10px;padding:11px 14px;background:var(--main);color:#fff;cursor:pointer}
 button.ghost{background:#efe7da;color:var(--ink)}button.del{background:transparent;color:var(--bad);padding:4px 8px}
-.big{font-size:26px;font-weight:700}.pos{color:var(--ok)}.neg{color:var(--bad)}
+button.cam{background:#2a2420;width:100%;padding:14px;font-size:16px}
+button:disabled{opacity:.5}
+.big{font-size:24px;font-weight:700}.pos{color:var(--ok)}.neg{color:var(--bad)}
 .sum{display:grid;grid-template-columns:1fr 1fr;gap:8px;text-align:center}
 .sum div{background:#f6f0e6;border-radius:10px;padding:10px}.sum span{display:block;font-size:12px;color:var(--sub)}
 .exp{display:flex;align-items:center;gap:8px;padding:8px 0;border-bottom:1px solid var(--line)}
 .exp:last-child{border:0}.exp .m{flex:1;min-width:0}.exp .m b{display:block}.exp .m small{color:var(--sub)}
 .exp img{width:44px;height:44px;object-fit:cover;border-radius:8px;border:1px solid var(--line)}
 nav{position:fixed;bottom:0;left:0;right:0;display:flex;background:#fff;border-top:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom)}
-nav button{flex:1;background:none;color:var(--sub);border-radius:0;padding:14px 4px}nav button.on{color:var(--main);font-weight:700}
+nav button{flex:1;background:none;color:var(--sub);border-radius:0;padding:14px 2px;font-size:14px}nav button.on{color:var(--main);font-weight:700}
 .day{display:flex;justify-content:space-between;padding:10px 0;border-bottom:1px solid var(--line);cursor:pointer}
 .bar{height:8px;background:#efe7da;border-radius:6px;overflow:hidden;margin-top:6px}.bar i{display:block;height:100%;background:var(--main)}
-.hide{display:none}.toast{position:fixed;left:50%;bottom:96px;transform:translateX(-50%);background:#2a2420;color:#fff;padding:10px 16px;border-radius:20px;font-size:14px;opacity:0;transition:.3s;pointer-events:none}.toast.on{opacity:1}
+.hide{display:none}.toast{position:fixed;left:50%;bottom:96px;transform:translateX(-50%);background:#2a2420;color:#fff;padding:10px 16px;border-radius:20px;font-size:14px;opacity:0;transition:.3s;pointer-events:none;z-index:30;max-width:90%;text-align:center}.toast.on{opacity:1}
 #modal{position:fixed;inset:0;background:#000c;display:none;align-items:center;justify-content:center;z-index:10}#modal img{max-width:94%;max-height:90%}
+#sheet{position:fixed;inset:0;background:#000a;display:none;z-index:20;overflow:auto}#sheet .in{background:var(--bg);max-width:680px;margin:20px auto;border-radius:14px;padding:14px}
+.it{display:grid;grid-template-columns:2fr 1fr 1fr 1.2fr auto;gap:4px;margin-bottom:4px}.it input{padding:8px 6px;font-size:14px}
+.ln{display:grid;grid-template-columns:2fr 1fr 1fr auto;gap:4px;margin-bottom:4px}.ln input,.ln select{padding:8px 6px;font-size:14px}
+.pill{display:inline-block;background:#efe7da;border-radius:20px;padding:2px 10px;font-size:12px;margin:2px}
+.warn{background:#fff3e0;border:1px solid #ffcc80;border-radius:10px;padding:10px;font-size:14px}
+.ghd{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:6px}
 </style></head><body>
 <header><h1>수라일미 마감 장부</h1><small id="sub"></small></header>
 <main>
+
 <section id="v-today">
  <div class="card"><label>날짜</label><input type="date" id="date"></div>
- <div class="card"><h2>오늘 매출</h2>
+
+ <div class="card"><h2>① 포스 마감 영수증</h2>
+  <button class="cam" id="posBtn">📷 포스 마감 영수증 찍기 (AI가 매출 자동 입력)</button>
+  <input type="file" id="posIn" accept="image/*" capture="environment" class="hide">
+  <div id="posThumb" style="margin-top:8px"></div>
   <div class="row"><div><label>카드</label><input type="number" inputmode="numeric" id="s_card" placeholder="0"></div><div><label>현금</label><input type="number" inputmode="numeric" id="s_cash" placeholder="0"></div></div>
   <div class="row"><div><label>배달앱</label><input type="number" inputmode="numeric" id="s_app" placeholder="0"></div><div><label>기타(계좌이체 등)</label><input type="number" inputmode="numeric" id="s_etc" placeholder="0"></div></div>
   <label>메모</label><input id="memo" placeholder="예: 단체 예약, 비 와서 한산">
  </div>
- <div class="card"><h2>지출·매입</h2><div id="exps"></div>
-  <div class="row"><div><label>분류</label><select id="e_cat"><option>식자재</option><option>인건비</option><option>임대·관리비</option><option>공과금</option><option>소모품</option><option>광고비</option><option>기타</option></select></div>
-  <div><label>금액</label><input type="number" inputmode="numeric" id="e_amt" placeholder="0"></div></div>
-  <label>내용 (거래처/품목)</label><input id="e_note" placeholder="예: 정육점 돼지고기">
-  <label>영수증 사진 (선택)</label><input type="file" id="e_img" accept="image/*" capture="environment">
-  <div style="margin-top:10px"><button id="addExp">지출 추가</button></div>
+
+ <div class="card"><h2>② 매입 영수증 · 지출</h2>
+  <button class="cam" id="rcBtn">📷 영수증 찍기 (업체·품목·수량 자동 정리)</button>
+  <input type="file" id="rcIn" accept="image/*" capture="environment" class="hide">
+  <div id="exps" style="margin-top:8px"></div>
+  <details style="margin-top:8px"><summary style="color:var(--sub);cursor:pointer">직접 입력하기</summary>
+   <div class="row"><div><label>분류</label><select id="e_cat"></select></div><div><label>금액</label><input type="number" inputmode="numeric" id="e_amt" placeholder="0"></div></div>
+   <div class="row"><div><label>결제</label><select id="e_pay"><option>현금</option><option>카드</option><option>계좌이체</option><option>외상</option></select></div><div><label>업체</label><input id="e_ven" placeholder="업체명"></div></div>
+   <label>내용</label><input id="e_note" placeholder="예: 돼지고기 10kg">
+   <div style="margin-top:10px"><button id="addExp">지출 추가</button></div>
+  </details>
  </div>
+
+ <div class="card"><h2>③ 시제 · 남은 현금</h2>
+  <div class="row"><div><label>시작 시제 (금고에 두는 돈)</label><input type="number" inputmode="numeric" id="c_open" placeholder="0"></div><div><label>은행 입금·회수액</label><input type="number" inputmode="numeric" id="c_dep" placeholder="0"></div></div>
+  <div id="cashBox" style="margin-top:8px"></div>
+  <label>실제로 센 현금 (마감 때 입력)</label><input type="number" inputmode="numeric" id="c_cnt" placeholder="0">
+  <div id="cashDiff" style="margin-top:6px"></div>
+ </div>
+
  <div class="card"><h2>오늘 마감 결과</h2><div class="sum" id="tsum"></div><div id="ratio" style="margin-top:10px"></div></div>
  <button id="save" style="width:100%;padding:15px;font-size:17px">마감 저장</button>
 </section>
+
+<section id="v-order" class="hide">
+ <div class="card"><h2>이모님 발주 문자 붙여넣기</h2>
+  <p style="font-size:13px;color:var(--sub);margin:0 0 6px">문자 내용을 복사해서 아래에 붙여넣고 버튼을 누르면, 품목마다 업체를 찾아 업체별 발주서를 만들어요.</p>
+  <textarea id="ordTxt" placeholder="예)&#10;돼지고기 10kg, 양파 2망&#10;대파 3단 두부 5모 내일 아침"></textarea>
+  <div style="margin-top:8px;display:flex;gap:8px"><button id="ordGo" style="flex:1">발주서 만들기</button><button class="ghost" id="ordClr">지우기</button></div>
+  <small style="color:var(--sub)" id="ordMode"></small>
+ </div>
+ <div id="ordOut"></div>
+</section>
+
+<section id="v-ven" class="hide"></section>
 <section id="v-list" class="hide"></section>
+
 <section id="v-set" class="hide">
- <div class="card"><h2>백업·복원</h2><p style="font-size:14px;color:var(--sub)">데이터는 이 기기 브라우저에만 저장돼요. 주기적으로 백업 파일을 받아 두세요 (사진 포함).</p>
+ <div class="card"><h2>AI 설정 (영수증 읽기·발주 분석)</h2>
+  <p style="font-size:13px;color:var(--sub);margin:0 0 6px">구글 Gemini 무료 키를 쓰도록 만들었어요. 키는 이 폰 브라우저에만 저장돼요. 키가 없으면 영수증은 직접 입력하고, 발주는 간이 분석으로 동작해요.</p>
+  <label>Gemini API 키</label><input type="password" id="apiKey" placeholder="AIza...">
+  <label>모델 이름</label><input id="model" placeholder="gemini-flash-latest">
+  <div style="margin-top:8px"><button class="ghost" id="testAi">연결 테스트</button></div>
+ </div>
+ <div class="card"><h2>기본값</h2>
+  <label>기본 시작 시제 (원)</label><input type="number" id="floatAmt" inputmode="numeric">
+  <label>식자재 비율 경고 기준 (%)</label><input type="number" id="goal" inputmode="numeric">
+  <label>문자 첫인사에 쓸 가게 이름</label><input id="ordHead" placeholder="수라일미">
+ </div>
+ <div class="card"><h2>백업·복원</h2><p style="font-size:14px;color:var(--sub)">데이터는 이 기기 브라우저에만 저장돼요. 주기적으로 백업 파일을 받아 두세요 (사진·업체·품목 포함).</p>
   <button id="bk">백업 파일 받기 (JSON)</button> <button class="ghost" id="csv">월별 CSV 받기</button>
   <label style="margin-top:14px">백업 복원</label><input type="file" id="rs" accept=".json"></div>
- <div class="card"><h2>목표 설정</h2><label>식자재 비율 경고 기준 (%)</label><input type="number" id="goal" inputmode="numeric" value="35"></div>
 </section>
 </main>
-<nav><button data-v="today" class="on">오늘 마감</button><button data-v="list">기록·월간</button><button data-v="set">설정</button></nav>
-<div id="modal"><img id="mimg"></div><div class="toast" id="toast"></div>
+
+<nav><button data-v="today" class="on">마감</button><button data-v="order">발주</button><button data-v="ven">업체·품목</button><button data-v="list">기록</button><button data-v="set">설정</button></nav>
+<div id="modal"><img id="mimg"></div><div id="sheet"><div class="in" id="sheetIn"></div></div><div class="toast" id="toast"></div>
+
 <script>
-const $=id=>document.getElementById(id),won=n=>(n||0).toLocaleString('ko-KR')+'원';
-const KEY='magam.days',GOAL='magam.goal';
-let days=JSON.parse(localStorage.getItem(KEY)||'{}'),cur=null,goal=+(localStorage.getItem(GOAL)||35);
-const persist=()=>localStorage.setItem(KEY,JSON.stringify(days));
-// 사진은 IndexedDB (용량 큼)
+const $=id=>document.getElementById(id),won=n=>(Math.round(n)||0).toLocaleString('ko-KR')+'원';
+const esc=s=>String(s==null?'':s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const J=(k,d)=>{try{return JSON.parse(localStorage.getItem(k))??d}catch{return d}};
+const CATS=['식자재','인건비','임대·관리비','공과금','소모품','광고비','기타'];
+let days=J('magam.days',{}),vendors=J('magam.vendors',{}),prods=J('magam.prods',{}),
+    set=Object.assign({goal:35,float:0,key:'',model:'gemini-flash-latest',shop:'수라일미'},J('magam.set',{}));
+let cur=null;
+const save=()=>{localStorage.setItem('magam.days',JSON.stringify(days))};
+const saveVP=()=>{localStorage.setItem('magam.vendors',JSON.stringify(vendors));localStorage.setItem('magam.prods',JSON.stringify(prods))};
+const saveSet=()=>localStorage.setItem('magam.set',JSON.stringify(set));
+const nk=s=>String(s||'').replace(/\s/g,'').toLowerCase();
+
+/* ---------- 사진 저장(IndexedDB) ---------- */
 const db=new Promise((res,rej)=>{const r=indexedDB.open('magam',1);r.onupgradeneeded=()=>r.result.createObjectStore('img');r.onsuccess=()=>res(r.result);r.onerror=rej});
+db.catch(()=>{});
 const idb=async(m,k,v)=>{const d=await db;return new Promise((res,rej)=>{const s=d.transaction('img',m==='get'?'readonly':'readwrite').objectStore('img');const q=m==='get'?s.get(k):m==='put'?s.put(v,k):m==='del'?s.delete(k):s.getAllKeys();q.onsuccess=()=>res(q.result);q.onerror=rej})};
-const shrink=f=>new Promise(res=>{const i=new Image,u=URL.createObjectURL(f);i.onload=()=>{const s=Math.min(1,900/Math.max(i.width,i.height)),c=document.createElement('canvas');c.width=i.width*s;c.height=i.height*s;c.getContext('2d').drawImage(i,0,0,c.width,c.height);URL.revokeObjectURL(u);res(c.toDataURL('image/jpeg',.6))};i.src=u});
-const toast=t=>{const e=$('toast');e.textContent=t;e.classList.add('on');setTimeout(()=>e.classList.remove('on'),1800)};
+const shrink=f=>new Promise((res,rej)=>{const i=new Image,u=URL.createObjectURL(f);i.onload=()=>{const s=Math.min(1,1400/Math.max(i.width,i.height)),c=document.createElement('canvas');c.width=i.width*s;c.height=i.height*s;c.getContext('2d').drawImage(i,0,0,c.width,c.height);URL.revokeObjectURL(u);res(c.toDataURL('image/jpeg',.7))};i.onerror=rej;i.src=u});
+const toast=t=>{const e=$('toast');e.textContent=t;e.classList.add('on');setTimeout(()=>e.classList.remove('on'),2200)};
 const today=()=>{const d=new Date();return new Date(d-d.getTimezoneOffset()*6e4).toISOString().slice(0,10)};
+
+/* ---------- AI (Gemini) ---------- */
+async function ai(prompt,dataUrl){
+  if(!set.key)throw new Error('설정 탭에서 Gemini API 키를 먼저 넣어주세요');
+  const parts=[{text:prompt}];
+  if(dataUrl)parts.push({inline_data:{mime_type:'image/jpeg',data:dataUrl.split(',')[1]}});
+  const r=await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(set.model||'gemini-flash-latest')}:generateContent`,
+   {method:'POST',headers:{'Content-Type':'application/json','x-goog-api-key':set.key},
+    body:JSON.stringify({contents:[{parts}],generationConfig:{responseMimeType:'application/json',temperature:0}})});
+  if(!r.ok){const t=await r.text();throw new Error('AI 오류 '+r.status+(r.status===429?' (무료 사용량 초과, 잠시 후 다시)':'')+' '+t.slice(0,120))}
+  const j=await r.json();let t=j.candidates?.[0]?.content?.parts?.map(p=>p.text).join('')||'';
+  t=t.replace(/^```json|```$/g,'').trim();return JSON.parse(t);
+}
+const busy=(b,on,txt)=>{if(on){b.dataset.t=b.textContent;b.textContent=txt||'AI가 읽는 중…';b.disabled=true}else{b.textContent=b.dataset.t;b.disabled=false}};
+
+/* ---------- 계산 ---------- */
 const sales=d=>(+d.card||0)+(+d.cash||0)+(+d.app||0)+(+d.etc||0);
 const spent=d=>(d.exps||[]).reduce((a,e)=>a+e.amt,0);
 const food=d=>(d.exps||[]).filter(e=>e.cat==='식자재').reduce((a,e)=>a+e.amt,0);
-const blank=()=>({card:0,cash:0,app:0,etc:0,memo:'',exps:[]});
-function load(date){cur=JSON.parse(JSON.stringify(days[date]||blank()));cur.date=date;
- ['card','cash','app','etc'].forEach(k=>$('s_'+k).value=cur[k]||'');$('memo').value=cur.memo||'';$('date').value=date;render()}
-function readForm(){['card','cash','app','etc'].forEach(k=>cur[k]=+$('s_'+k).value||0);cur.memo=$('memo').value}
+const cashExp=d=>(d.exps||[]).filter(e=>e.pay==='현금').reduce((a,e)=>a+e.amt,0);
+const blank=()=>({card:0,cash:0,app:0,etc:0,memo:'',exps:[],open:null,dep:0,cnt:null,posImg:null});
+
+function load(date){cur=Object.assign(blank(),JSON.parse(JSON.stringify(days[date]||{})));cur.date=date;
+ ['card','cash','app','etc'].forEach(k=>$('s_'+k).value=cur[k]||'');$('memo').value=cur.memo||'';$('date').value=date;
+ $('c_open').value=cur.open??'';$('c_open').placeholder=set.float||0;$('c_dep').value=cur.dep||'';$('c_cnt').value=cur.cnt??'';render()}
+function readForm(){['card','cash','app','etc'].forEach(k=>cur[k]=+$('s_'+k).value||0);cur.memo=$('memo').value;
+ cur.open=$('c_open').value===''?null:+$('c_open').value;cur.dep=+$('c_dep').value||0;cur.cnt=$('c_cnt').value===''?null:+$('c_cnt').value}
+function autosave(){readForm();if(sales(cur)||cur.exps.length||cur.memo||cur.posImg){const{date,...d}=cur;days[cur.date]=d;save()}}
+
 async function render(){readForm();
  const box=$('exps');box.innerHTML='';
  for(const e of cur.exps){const row=document.createElement('div');row.className='exp';
   const im=e.img?await idb('get',e.img):null;
-  row.innerHTML=(im?`<img src="${im}">`:'')+`<div class="m"><b>${won(e.amt)}</b><small>${e.cat}${e.note?' · '+esc(e.note):''}</small></div><button class="del">삭제</button>`;
+  const its=(e.items||[]).slice(0,3).map(i=>i.name+(i.qty?' '+i.qty+(i.unit||''):'')).join(', ')+((e.items||[]).length>3?` 외 ${e.items.length-3}`:'');
+  row.innerHTML=(im?`<img src="${im}">`:'')+`<div class="m"><b>${won(e.amt)} <small>${esc(e.vendor||'')}</small></b><small>${e.cat} · ${e.pay||'현금'}${its?' · '+esc(its):e.note?' · '+esc(e.note):''}</small></div><button class="del">삭제</button>`;
   if(im)row.querySelector('img').onclick=()=>{$('mimg').src=im;$('modal').style.display='flex'};
   row.querySelector('.del').onclick=async()=>{if(e.img)await idb('del',e.img);cur.exps=cur.exps.filter(x=>x!==e);autosave();render()};
   box.appendChild(row)}
- if(!cur.exps.length)box.innerHTML='<p style="color:var(--sub);margin:0 0 8px">아직 지출이 없어요</p>';
+ if(!cur.exps.length)box.innerHTML='<p style="color:var(--sub);margin:0">아직 지출이 없어요</p>';
+ $('posThumb').innerHTML=cur.posImg?'<button class="ghost" id="posView">찍은 포스 영수증 보기</button>':'';
+ if(cur.posImg)$('posView').onclick=async()=>{$('mimg').src=await idb('get',cur.posImg);$('modal').style.display='flex'};
  const S=sales(cur),E=spent(cur),F=food(cur),p=S?F/S*100:0;
  $('tsum').innerHTML=`<div><span>매출</span><b class="big">${won(S)}</b></div><div><span>지출</span><b class="big">${won(E)}</b></div><div style="grid-column:1/3"><span>순이익 (매출−지출)</span><b class="big ${S-E>=0?'pos':'neg'}">${won(S-E)}</b></div>`;
- $('ratio').innerHTML=S?`<small>식자재 비율 <b class="${p>goal?'neg':''}">${p.toFixed(1)}%</b> (기준 ${goal}%)${p>goal?' ⚠ 기준 초과':''}</small><div class="bar"><i style="width:${Math.min(100,p)}%"></i></div>`:''}
-const esc=s=>s.replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
-function autosave(){readForm();if(sales(cur)||cur.exps.length||cur.memo){days[cur.date]={card:cur.card,cash:cur.cash,app:cur.app,etc:cur.etc,memo:cur.memo,exps:cur.exps};persist()}}
-['s_card','s_cash','s_app','s_etc','memo'].forEach(id=>$(id).addEventListener('input',()=>{render();autosave()}));
+ $('ratio').innerHTML=S?`<small>식자재 비율 <b class="${p>set.goal?'neg':''}">${p.toFixed(1)}%</b> (기준 ${set.goal}%)${p>set.goal?' ⚠ 기준 초과':''}</small><div class="bar"><i style="width:${Math.min(100,p)}%"></i></div>`:'';
+ const open=cur.open??set.float,ce=cashExp(cur),remain=open+cur.cash-ce-cur.dep;
+ $('cashBox').innerHTML=`<div class="sum"><div><span>시작 시제</span><b>${won(open)}</b></div><div><span>+ 현금 매출</span><b>${won(cur.cash)}</b></div><div><span>− 현금 지출</span><b>${won(ce)}</b></div><div><span>− 입금·회수</span><b>${won(cur.dep)}</b></div><div style="grid-column:1/3"><span>예상 남은 현금</span><b class="big">${won(remain)}</b></div></div>`;
+ $('cashDiff').innerHTML=cur.cnt==null?'':(()=>{const d=cur.cnt-remain;return d===0?'<b class="pos">장부와 딱 맞아요 ✔</b>':`<b class="${d>0?'pos':'neg'}">${d>0?'+':''}${d.toLocaleString('ko-KR')}원 ${d>0?'남음':'부족'}</b> (장부 ${won(remain)} / 실제 ${won(cur.cnt)})`})()}
+
+['s_card','s_cash','s_app','s_etc','memo','c_open','c_dep','c_cnt'].forEach(id=>$(id).addEventListener('input',()=>{render();autosave()}));
 $('date').onchange=e=>load(e.target.value);
-$('addExp').onclick=async()=>{const amt=+$('e_amt').value;if(!amt)return toast('금액을 입력하세요');
- const e={cat:$('e_cat').value,amt,note:$('e_note').value.trim()};const f=$('e_img').files[0];
- if(f){e.img='r'+Date.now();await idb('put',e.img,await shrink(f))}
- cur.exps.push(e);$('e_amt').value='';$('e_note').value='';$('e_img').value='';autosave();render();toast('추가했어요')};
 $('save').onclick=()=>{autosave();toast('마감 저장 완료 ✔')};
 $('modal').onclick=()=>$('modal').style.display='none';
-// 기록·월간
+$('e_cat').innerHTML=CATS.map(c=>`<option>${c}</option>`).join('');
+
+/* ---------- ① 포스 마감 영수증 ---------- */
+$('posBtn').onclick=()=>$('posIn').click();
+$('posIn').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;const b=$('posBtn');busy(b,true);
+ try{const img=await shrink(f);const id='p'+Date.now();await idb('put',id,img);
+  if(cur.posImg)await idb('del',cur.posImg);cur.posImg=id;
+  let r;try{r=await ai(`한국 식당 포스(POS) 일 마감 영수증 사진이다. 결제수단별 매출을 읽어 JSON으로만 답해라. 숫자는 원 단위 정수(쉼표 없이). 없으면 0.
+{"card":카드 결제 합계,"cash":현금 결제 합계(현금영수증 포함),"app":배달앱·간편결제·상품권 등 외부 정산 합계,"etc":계좌이체 등 위에 없는 합계,"total":총매출,"date":"YYYY-MM-DD 또는 빈 문자열"}
+총매출(total)과 항목 합이 다르면 영수증에 적힌 값을 우선하고 차이는 etc에 넣어라. 환불·취소는 차감 후 값을 써라.`,img)}catch(err){autosave();render();return toast(err.message)}
+  ['card','cash','app','etc'].forEach(k=>$('s_'+k).value=Math.max(0,Math.round(+r[k]||0))||'');
+  autosave();render();toast(`읽었어요: 총 ${won(r.total||sales(cur))} — 숫자를 확인하세요`);
+ }catch(err){toast('사진 처리 실패')}finally{busy(b,false)}};
+
+/* ---------- ② 매입 영수증 ---------- */
+$('rcBtn').onclick=()=>$('rcIn').click();
+$('rcIn').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;const b=$('rcBtn');busy(b,true);
+ try{const img=await shrink(f);let r;
+  try{r=await ai(`한국 식당이 식자재·물품을 사 온 거래명세서/영수증 사진이다. 읽은 내용을 JSON으로만 답해라. 숫자는 정수(쉼표 없이).
+{"vendor":"업체(상호)명","date":"YYYY-MM-DD 또는 빈 문자열","pay":"현금|카드|계좌이체|외상 중 하나(모르면 빈 문자열)","total":합계금액,"cat":"식자재|인건비|임대·관리비|공과금|소모품|광고비|기타 중 하나","items":[{"name":"품목명","qty":수량(숫자),"unit":"단위(kg,개,박스,망,단 등)","price":단가,"amount":금액}]}
+품목명은 영수증 표기 그대로 쓰되 규격(예: 20kg)은 name에 남겨라. 읽을 수 없는 값은 0 또는 빈 문자열.`,img)}
+  catch(err){toast(err.message);r={vendor:'',pay:'현금',total:0,cat:'식자재',items:[]}}
+  openReceipt(r,img);
+ }catch(err){toast('사진 처리 실패')}finally{busy(b,false)}};
+
+function openReceipt(r,img){
+ const R={vendor:r.vendor||'',pay:['현금','카드','계좌이체','외상'].includes(r.pay)?r.pay:'현금',cat:CATS.includes(r.cat)?r.cat:'식자재',total:+r.total||0,items:(r.items||[]).map(i=>({name:i.name||'',qty:+i.qty||'',unit:i.unit||'',price:+i.price||0,amount:+i.amount||0}))};
+ if(!R.items.length)R.items.push({name:'',qty:'',unit:'',price:0,amount:0});
+ const draw=()=>{$('sheetIn').innerHTML=`<div class="ghd"><h2 style="margin:0;color:var(--main)">영수증 확인</h2><button class="ghost" id="rx">닫기</button></div>
+  <p style="font-size:13px;color:var(--sub);margin:0 0 6px">AI가 읽은 내용이에요. 틀린 곳만 고치고 저장하세요.</p>
+  <label>업체</label><input id="r_ven" list="venList" value="${esc(R.vendor)}"><datalist id="venList">${Object.keys(vendors).map(v=>`<option value="${esc(v)}">`).join('')}</datalist>
+  <div class="row"><div><label>결제</label><select id="r_pay">${['현금','카드','계좌이체','외상'].map(x=>`<option ${x===R.pay?'selected':''}>${x}</option>`).join('')}</select></div>
+  <div><label>분류</label><select id="r_cat">${CATS.map(x=>`<option ${x===R.cat?'selected':''}>${x}</option>`).join('')}</select></div></div>
+  <label>합계 금액</label><input type="number" id="r_tot" value="${R.total||''}" inputmode="numeric">
+  <label>품목 (이름 / 수량 / 단위 / 금액)</label><div id="r_its"></div>
+  <div style="margin-top:6px"><button class="ghost" id="r_add">+ 품목 줄 추가</button></div>
+  <div style="margin-top:12px"><button id="r_ok" style="width:100%;padding:14px">저장</button></div>`;
+  $('r_its').innerHTML=R.items.map((i,n)=>`<div class="it" data-n="${n}"><input data-f="name" value="${esc(i.name)}" placeholder="품목"><input data-f="qty" type="number" step="any" value="${i.qty}" placeholder="수량"><input data-f="unit" value="${esc(i.unit)}" placeholder="단위"><input data-f="amount" type="number" value="${i.amount||''}" placeholder="금액"><button class="del" data-x="${n}">✕</button></div>`).join('');
+  $('r_its').oninput=ev=>{const row=ev.target.closest('.it');if(!row)return;const it=R.items[row.dataset.n],f=ev.target.dataset.f;it[f]=(f==='name'||f==='unit')?ev.target.value:+ev.target.value||0};
+  $('r_its').onclick=ev=>{const x=ev.target.dataset.x;if(x!=null){sync();R.items.splice(+x,1);draw()}};
+  $('r_add').onclick=()=>{sync();R.items.push({name:'',qty:'',unit:'',price:0,amount:0});draw()};
+  $('rx').onclick=()=>$('sheet').style.display='none';
+  $('r_ok').onclick=async()=>{sync();
+   const items=R.items.filter(i=>i.name.trim());const sum=items.reduce((a,i)=>a+(i.amount||0),0);
+   const amt=R.total||sum;if(!amt)return toast('합계 금액을 넣어주세요');
+   const v=R.vendor.trim(),e={cat:R.cat,amt,note:'',vendor:v,pay:R.pay,items};
+   const id='r'+Date.now();await idb('put',id,img);e.img=id;
+   if(v&&!vendors[v])vendors[v]={phone:''};
+   items.forEach(i=>{const k=nk(i.name);if(!k)return;const price=i.price||(i.qty&&i.amount?Math.round(i.amount/i.qty):0);
+     prods[k]=Object.assign({name:i.name.trim(),vendor:v,unit:i.unit},prods[k]||{},v?{vendor:v}:{},{unit:i.unit||(prods[k]||{}).unit||'',price:price||(prods[k]||{}).price||0})});
+   saveVP();cur.exps.push(e);autosave();render();$('sheet').style.display='none';toast('저장했어요 · 업체·품목 장부에도 정리됐어요')};
+ };
+ const sync=()=>{R.vendor=$('r_ven').value;R.pay=$('r_pay').value;R.cat=$('r_cat').value;R.total=+$('r_tot').value||0};
+ draw();$('sheet').style.display='block';scrollTo(0,0)}
+
+$('addExp').onclick=()=>{const amt=+$('e_amt').value;if(!amt)return toast('금액을 입력하세요');
+ const v=$('e_ven').value.trim();if(v&&!vendors[v]){vendors[v]={phone:''};saveVP()}
+ cur.exps.push({cat:$('e_cat').value,amt,note:$('e_note').value.trim(),vendor:v,pay:$('e_pay').value,items:[]});
+ $('e_amt').value='';$('e_note').value='';autosave();render();toast('추가했어요')};
+
+/* ---------- 발주 ---------- */
+const UNITS='kg|㎏|g|개|박스|망|팩|봉|봉지|단|판|말|병|통|포|ea|EA|근|마리|묶음|상자|캔|L|리터|모|줄|장|세트|조각|자루|되';
+function findProd(name){const k=nk(name);if(!k)return null;if(prods[k])return prods[k];
+ let best=null,bl=0;for(const pk in prods){if(pk.includes(k)||k.includes(pk)){const l=Math.min(pk.length,k.length);if(l>bl&&l>=2){bl=l;best=prods[pk]}}}return best}
+function parseLocal(t){const out=[];const re=new RegExp(`([가-힣A-Za-z][가-힣A-Za-z()\\-·]*?)\\s*(\\d+(?:[.,]\\d+)?)\\s*(${UNITS})?(?![가-힣A-Za-z])`,'g');
+ t.split(/\n|,|;|\/|·/).forEach(line=>{let m,found=false;re.lastIndex=0;
+  while((m=re.exec(line))){found=true;out.push({name:m[1].trim(),qty:+m[2].replace(',','.'),unit:m[3]||''})}
+  if(!found&&line.trim().length>=2&&!/^\d/.test(line.trim()))out.push({name:line.trim(),qty:1,unit:''})});
+ return out.filter(i=>i.name.length>=1)}
+let orderItems=[];
+$('ordMode').textContent=set.key?'AI 분석 사용 중':'AI 키가 없어 간이 분석으로 동작해요 (설정에서 키를 넣으면 더 정확해요)';
+$('ordGo').onclick=async()=>{const t=$('ordTxt').value.trim();if(!t)return toast('문자를 붙여넣으세요');const b=$('ordGo');busy(b,true,'분석 중…');let items;
+ try{if(set.key){const plist=Object.values(prods).map(p=>`${p.name}|${p.vendor||''}`).join('\n')||'(없음)';
+   const r=await ai(`식당 직원이 보낸 발주 문자다. 주문 품목을 모두 뽑아 JSON으로만 답해라.
+{"items":[{"name":"품목명","qty":수량(숫자, 없으면 1),"unit":"단위"}]}
+아래는 이 식당이 쓰는 기존 품목 목록(품목명|업체)이다. 문자의 품목이 목록의 품목과 같은 물건이면 name을 목록의 품목명 그대로 써라. 없는 새 품목이면 문자 표기 그대로 써라. 인사말·날짜·시간 등 품목이 아닌 말은 제외해라.
+[기존 품목]
+${plist}
+[문자]
+${t}`);items=(r.items||[]).map(i=>({name:String(i.name||''),qty:+i.qty||1,unit:i.unit||''}))}
+  else items=parseLocal(t)}catch(err){toast(err.message+' → 간이 분석으로 대신 처리');items=parseLocal(t)}
+ orderItems=items.filter(i=>i.name).map(i=>{const p=findProd(i.name);return{name:p?p.name:i.name,qty:i.qty,unit:i.unit||(p&&p.unit)||'',vendor:p&&p.vendor||''}});
+ busy(b,false);drawOrder()};
+$('ordClr').onclick=()=>{$('ordTxt').value='';orderItems=[];drawOrder()};
+function drawOrder(){const out=$('ordOut');if(!orderItems.length){out.innerHTML='';return}
+ const g={};orderItems.forEach((it,n)=>{(g[it.vendor||'']=g[it.vendor||'']||[]).push(n)});
+ const names=Object.keys(vendors);
+ const opts=sel=>`<option value="">업체 선택</option>`+names.map(v=>`<option ${v===sel?'selected':''}>${esc(v)}</option>`).join('')+`<option value="__new">+ 새 업체…</option>`;
+ const keys=Object.keys(g).sort((a,b)=>(a===''?-1:0)-(b===''?-1:0)||a.localeCompare(b));
+ out.innerHTML=keys.map(v=>`<div class="card" data-v="${esc(v)}"><div class="ghd"><h2 style="margin:0">${v?esc(v):'⚠ 업체를 못 찾은 품목'}</h2>${v?`<span class="pill">${g[v].length}개 품목</span>`:''}</div>
+  ${v?'':'<div class="warn" style="margin-bottom:8px">업체를 골라주면 다음부터는 자동으로 찾아요.</div>'}
+  ${g[v].map(n=>{const i=orderItems[n];return `<div class="ln" data-n="${n}"><input data-f="name" value="${esc(i.name)}"><input data-f="qty" type="number" step="any" value="${i.qty}"><input data-f="unit" value="${esc(i.unit)}">${v?`<button class="del" data-x="${n}">✕</button>`:`<select data-f="vendor">${opts('')}</select>`}</div>`}).join('')}
+  ${v?`<label style="margin-top:10px">보낼 문자 (눌러서 고칠 수 있어요)</label><textarea class="sms" data-m="${esc(v)}" style="min-height:150px">${esc(msgFor(v))}</textarea>
+  <div style="display:flex;gap:6px;margin-top:8px"><button data-copy="${esc(v)}" style="flex:2;padding:14px">📋 문자 복사</button><button class="ghost" data-sms="${esc(v)}" style="flex:1">문자 앱 열기</button></div>
+  <small style="color:var(--sub)">복사 후 문자 앱에서 붙여넣어 보내세요${(vendors[v]||{}).phone?' · '+esc(vendors[v].phone):''}</small>`:''}</div>`).join('');
+}
+const msgFor=v=>{const lines=orderItems.filter(i=>i.vendor===v).map(i=>`${i.name} ${i.qty}${i.unit||''}`);
+ return `${v} 사장님 안녕하세요, ${set.shop||'수라일미'}입니다.\n발주 부탁드립니다.\n\n${lines.join('\n')}\n\n감사합니다.`};
+$('ordOut').addEventListener('input',ev=>{if(ev.target.classList.contains('sms'))return;const row=ev.target.closest('.ln');if(!row)return;const it=orderItems[row.dataset.n],f=ev.target.dataset.f;
+ if(f==='vendor'){let v=ev.target.value;if(v==='__new'){v=(prompt('새 업체 이름')||'').trim();if(!v){ev.target.value='';return}if(!vendors[v])vendors[v]={phone:''}}
+  if(v){it.vendor=v;const k=nk(it.name);prods[k]=Object.assign(prods[k]||{},{name:it.name,vendor:v,unit:it.unit});saveVP();
+   orderItems.forEach(o=>{if(!o.vendor&&nk(o.name)===k)o.vendor=v});drawOrder()}return}
+ it[f]=f==='qty'?+ev.target.value||0:ev.target.value});
+$('ordOut').addEventListener('click',async ev=>{const t=ev.target;
+ if(t.dataset.x!=null){orderItems.splice(+t.dataset.x,1);drawOrder();return}
+ const v=t.dataset.sms??t.dataset.copy;if(v==null)return;
+ const ta=[...document.querySelectorAll('.sms')].find(x=>x.dataset.m===v),msg=ta?ta.value:msgFor(v);
+ const copy=async()=>{try{await navigator.clipboard.writeText(msg);return true}catch{try{ta.select();return document.execCommand('copy')}catch{return false}}};
+ if(t.dataset.copy!=null){toast(await copy()?'복사했어요 — 문자 앱에 붙여넣으세요':'복사 실패 — 글을 길게 눌러 복사하세요')}
+ else{const ph=(vendors[v]||{}).phone;await copy();
+  if(!ph)return toast('복사했어요. 업체·품목 탭에 전화번호를 넣으면 바로 문자창이 열려요');
+  location.href=`sms:${ph.replace(/[^\d+]/g,'')}?body=${encodeURIComponent(msg)}`}});
+
+/* ---------- 업체·품목 ---------- */
+function drawVen(){const names=Object.keys(vendors).sort();
+ $('v-ven').innerHTML=`<div class="card"><h2>업체 추가</h2><div class="row"><input id="nv" placeholder="업체명"><input id="np" placeholder="전화번호(선택)" inputmode="tel"></div><div style="margin-top:8px"><button id="nvAdd">추가</button></div></div>
+ <div class="card"><h2>품목 추가</h2><div class="row"><input id="ni" placeholder="품목명 (예: 양파 20kg)"><select id="nvs">${names.map(v=>`<option>${esc(v)}</option>`).join('')}</select></div><div class="row" style="margin-top:6px"><input id="nu" placeholder="단위 (kg, 망…)"><button id="niAdd">추가</button></div></div>
+ ${names.map(v=>{const ps=Object.entries(prods).filter(([k,p])=>p.vendor===v);return `<div class="card"><div class="ghd"><h2 style="margin:0">${esc(v)}</h2><button class="del" data-dv="${esc(v)}">업체 삭제</button></div>
+  <input data-ph="${esc(v)}" value="${esc(vendors[v].phone||'')}" placeholder="전화번호" inputmode="tel">
+  <div style="margin-top:8px">${ps.map(([k,p])=>`<span class="pill">${esc(p.name)}${p.unit?' · '+esc(p.unit):''}${p.price?' · '+p.price.toLocaleString('ko-KR')+'원':''} <a data-dp="${k}" style="color:var(--bad);cursor:pointer">✕</a></span>`).join('')||'<small style="color:var(--sub)">영수증을 찍으면 품목이 자동으로 쌓여요</small>'}</div></div>`}).join('')||'<div class="card"><small style="color:var(--sub)">아직 업체가 없어요. 매입 영수증을 찍으면 자동으로 만들어져요.</small></div>'}`;
+ $('nvAdd').onclick=()=>{const n=$('nv').value.trim();if(!n)return;vendors[n]=Object.assign(vendors[n]||{},{phone:$('np').value.trim()});saveVP();drawVen()};
+ $('niAdd').onclick=()=>{const n=$('ni').value.trim(),v=$('nvs').value;if(!n||!v)return toast('품목명과 업체를 정하세요');prods[nk(n)]={name:n,vendor:v,unit:$('nu').value.trim(),price:0};saveVP();drawVen()};
+ document.querySelectorAll('[data-ph]').forEach(el=>el.onchange=()=>{vendors[el.dataset.ph].phone=el.value.trim();saveVP();toast('저장')});
+ document.querySelectorAll('[data-dp]').forEach(el=>el.onclick=()=>{delete prods[el.dataset.dp];saveVP();drawVen()});
+ document.querySelectorAll('[data-dv]').forEach(el=>el.onclick=()=>{const v=el.dataset.dv;if(!confirm(v+' 업체와 연결된 품목을 삭제할까요?'))return;delete vendors[v];Object.keys(prods).forEach(k=>{if(prods[k].vendor===v)delete prods[k]});saveVP();drawVen()})}
+
+/* ---------- 기록·월간 ---------- */
 let month=today().slice(0,7);
 function list(){const ks=Object.keys(days).filter(k=>k.startsWith(month)).sort().reverse();
  let S=0,E=0,F=0;ks.forEach(k=>{S+=sales(days[k]);E+=spent(days[k]);F+=food(days[k])});
- const p=S?F/S*100:0,cats={};ks.forEach(k=>days[k].exps.forEach(e=>cats[e.cat]=(cats[e.cat]||0)+e.amt));
+ const p=S?F/S*100:0,cats={},vs={};ks.forEach(k=>days[k].exps.forEach(e=>{cats[e.cat]=(cats[e.cat]||0)+e.amt;if(e.vendor)vs[e.vendor]=(vs[e.vendor]||0)+e.amt}));
+ const bars=o=>Object.entries(o).sort((a,b)=>b[1]-a[1]).map(([c,v])=>`<div style="margin-top:8px"><small>${esc(c)} ${won(v)} (${E?Math.round(v/E*100):0}%)</small><div class="bar"><i style="width:${E?v/E*100:0}%"></i></div></div>`).join('');
  $('v-list').innerHTML=`<div class="card"><input type="month" id="mon" value="${month}"></div>
  <div class="card"><h2>${month} 월간 요약 (${ks.length}일)</h2><div class="sum"><div><span>매출</span><b class="big">${won(S)}</b></div><div><span>지출</span><b class="big">${won(E)}</b></div><div style="grid-column:1/3"><span>순이익</span><b class="big ${S-E>=0?'pos':'neg'}">${won(S-E)}</b></div></div>
- ${S?`<p style="margin:10px 0 0"><small>식자재 비율 <b class="${p>goal?'neg':''}">${p.toFixed(1)}%</b> · 일평균 매출 ${won(Math.round(S/(ks.length||1)))}</small></p>`:''}
- ${Object.entries(cats).sort((a,b)=>b[1]-a[1]).map(([c,v])=>`<div style="margin-top:8px"><small>${c} ${won(v)} (${E?Math.round(v/E*100):0}%)</small><div class="bar"><i style="width:${E?v/E*100:0}%"></i></div></div>`).join('')}</div>
+ ${S?`<p style="margin:10px 0 0"><small>식자재 비율 <b class="${p>set.goal?'neg':''}">${p.toFixed(1)}%</b> · 일평균 매출 ${won(S/(ks.length||1))}</small></p>`:''}${bars(cats)}</div>
+ ${Object.keys(vs).length?`<div class="card"><h2>업체별 매입</h2>${bars(vs)}</div>`:''}
  <div class="card"><h2>일별 기록</h2>${ks.map(k=>{const d=days[k],n=sales(d)-spent(d);return `<div class="day" data-d="${k}"><span>${k.slice(5)} <small style="color:var(--sub)">${esc(d.memo||'')}</small></span><span>${won(sales(d))} <small class="${n>=0?'pos':'neg'}">(${n>=0?'+':''}${n.toLocaleString('ko-KR')})</small></span></div>`}).join('')||'<p style="color:var(--sub)">기록이 없어요</p>'}</div>`;
  $('mon').onchange=e=>{month=e.target.value;list()};
  document.querySelectorAll('.day').forEach(el=>el.onclick=()=>{go('today');load(el.dataset.d)})}
-// 설정
-$('goal').value=goal;$('goal').onchange=e=>{goal=+e.target.value||35;localStorage.setItem(GOAL,goal);toast('저장했어요')};
+
+/* ---------- 설정 ---------- */
+$('apiKey').value=set.key;$('model').value=set.model;$('floatAmt').value=set.float||'';$('goal').value=set.goal;$('ordHead').value=set.shop;
+const bind=(id,f,fn=v=>v)=>$(id).onchange=e=>{set[f]=fn(e.target.value);saveSet();$('ordMode').textContent=set.key?'AI 분석 사용 중':'AI 키가 없어 간이 분석으로 동작해요 (설정에서 키를 넣으면 더 정확해요)';render();toast('저장했어요')};
+bind('apiKey','key',v=>v.trim());bind('model','model',v=>v.trim()||'gemini-flash-latest');bind('floatAmt','float',v=>+v||0);bind('goal','goal',v=>+v||35);bind('ordHead','shop',v=>v.trim()||'수라일미');
+$('testAi').onclick=async()=>{try{const r=await ai('JSON으로만 답해라: {"ok":true}');toast(r.ok?'AI 연결 성공 ✔':'응답이 이상해요')}catch(e){toast(e.message)}};
 $('bk').onclick=async()=>{const imgs={};for(const k of await idb('keys'))imgs[k]=await idb('get',k);
- dl(`magam-backup-${today()}.json`,JSON.stringify({days,imgs,goal}),'application/json')};
+ dl(`magam-backup-${today()}.json`,JSON.stringify({days,imgs,vendors,prods,set:{...set,key:''}}),'application/json')};
 $('csv').onclick=()=>{const m=$('date').value.slice(0,7);let o='﻿날짜,카드,현금,배달앱,기타,매출합계,지출합계,식자재,순이익,메모\n';
  Object.keys(days).filter(k=>k.startsWith(m)).sort().forEach(k=>{const d=days[k];o+=[k,d.card,d.cash,d.app,d.etc,sales(d),spent(d),food(d),sales(d)-spent(d),'"'+(d.memo||'').replace(/"/g,'""')+'"'].join(',')+'\n'});
  dl(`magam-${m}.csv`,o,'text/csv')};
 $('rs').onchange=async e=>{const f=e.target.files[0];if(!f)return;try{const j=JSON.parse(await f.text());if(!j.days)throw 0;
- if(!confirm('현재 데이터를 백업 파일 내용으로 덮어쓸까요?'))return;days=j.days;persist();for(const k in j.imgs||{})await idb('put',k,j.imgs[k]);
- if(j.goal){goal=j.goal;localStorage.setItem(GOAL,goal);$('goal').value=goal}toast('복원 완료');load(today())}catch{toast('올바른 백업 파일이 아니에요')}};
+ if(!confirm('현재 데이터를 백업 파일 내용으로 덮어쓸까요?'))return;days=j.days;save();vendors=j.vendors||vendors;prods=j.prods||prods;saveVP();
+ for(const k in j.imgs||{})await idb('put',k,j.imgs[k]);if(j.set){set=Object.assign(set,j.set,{key:set.key});saveSet()}toast('복원 완료');load(today())}catch{toast('올바른 백업 파일이 아니에요')}};
 function dl(n,t,m){const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([t],{type:m}));a.download=n;a.click()}
-// 탭
-function go(v){['today','list','set'].forEach(x=>$('v-'+x).classList.toggle('hide',x!==v));document.querySelectorAll('nav button').forEach(b=>b.classList.toggle('on',b.dataset.v===v));if(v==='list')list();scrollTo(0,0)}
+
+/* ---------- 탭 ---------- */
+function go(v){['today','order','ven','list','set'].forEach(x=>$('v-'+x).classList.toggle('hide',x!==v));document.querySelectorAll('nav button').forEach(b=>b.classList.toggle('on',b.dataset.v===v));if(v==='list')list();if(v==='ven')drawVen();scrollTo(0,0)}
 document.querySelectorAll('nav button').forEach(b=>b.onclick=()=>go(b.dataset.v));
 $('sub').textContent=new Date().toLocaleDateString('ko-KR',{month:'long',day:'numeric',weekday:'short'});
 load(today());
