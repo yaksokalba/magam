@@ -43,6 +43,7 @@ nav button{flex:1;background:none;color:var(--sub);border-radius:0;padding:14px 
 
 <section id="v-today">
  <div class="card"><label>날짜</label><input type="date" id="date"></div>
+ <div id="lockNote"></div>
 
  <div class="card"><h2>① 포스 마감 영수증</h2>
   <button class="cam" id="posBtn">📷 포스 마감 영수증 찍기 (AI가 매출 자동 입력)</button>
@@ -73,7 +74,7 @@ nav button{flex:1;background:none;color:var(--sub);border-radius:0;padding:14px 
  </div>
 
  <div class="card"><h2>오늘 마감 결과</h2><div class="sum" id="tsum"></div><div id="ratio" style="margin-top:10px"></div></div>
- <button id="save" style="width:100%;padding:15px;font-size:17px">마감 저장</button>
+ <button id="save" style="width:100%;padding:15px;font-size:17px">마감 확정 (확정 후 수정 불가)</button>
 </section>
 
 <section id="v-order" class="hide">
@@ -102,6 +103,7 @@ nav button{flex:1;background:none;color:var(--sub);border-radius:0;padding:14px 
   <label>식자재 비율 경고 기준 (%)</label><input type="number" id="goal" inputmode="numeric">
   <label>문자 첫인사에 쓸 가게 이름</label><input id="ordHead" placeholder="수라일미">
  </div>
+ <div class="card"><h2>정정 모드 (실수 고치기)</h2><p style="font-size:13px;color:var(--sub);margin:0 0 8px">확정된 영수증과 마감은 평소에 고칠 수 없어요. 진짜 실수일 때만 켜세요. 앱을 새로고침하면 자동으로 꺼져요.</p><button class="ghost" id="unlockBtn">🔓 정정 모드 켜기</button></div>
  <div class="card"><h2>백업·복원</h2><p style="font-size:14px;color:var(--sub)">데이터는 이 기기 브라우저에만 저장돼요. 주기적으로 백업 파일을 받아 두세요 (사진·업체·품목 포함).</p>
   <button id="bk">백업 파일 받기 (JSON)</button> <button class="ghost" id="csv">월별 CSV 받기</button>
   <label style="margin-top:14px">백업 복원</label><input type="file" id="rs" accept=".json"></div>
@@ -118,7 +120,7 @@ const J=(k,d)=>{try{return JSON.parse(localStorage.getItem(k))??d}catch{return d
 const CATS=['식자재','인건비','임대·관리비','공과금','소모품','광고비','기타'];
 let days=J('magam.days',{}),vendors=J('magam.vendors',{}),prods=J('magam.prods',{}),
     set=Object.assign({goal:35,float:0,key:'',model:'gemini-flash-latest',shop:'수라일미'},J('magam.set',{}));
-let cur=null;
+let cur=null,unlocked=false,editVen=false;
 let orders=J('magam.orders',[]),alias=J('magam.alias',{}),conv=J('magam.conv',{}),curRes=null;
 const saveOrd=()=>{localStorage.setItem('magam.orders',JSON.stringify(orders));localStorage.setItem('magam.alias',JSON.stringify(alias));localStorage.setItem('magam.conv',JSON.stringify(conv))};
 const fmt=n=>Math.round(n*100)/100,EPS=1e-9;
@@ -154,7 +156,7 @@ const sales=d=>(+d.card||0)+(+d.cash||0)+(+d.app||0)+(+d.etc||0);
 const spent=d=>(d.exps||[]).reduce((a,e)=>a+e.amt,0);
 const food=d=>(d.exps||[]).filter(e=>e.cat==='식자재').reduce((a,e)=>a+e.amt,0);
 const cashExp=d=>(d.exps||[]).filter(e=>e.pay==='현금').reduce((a,e)=>a+e.amt,0);
-const blank=()=>({card:0,cash:0,app:0,etc:0,memo:'',exps:[],open:null,dep:0,cnt:null,posImg:null});
+const blank=()=>({closed:false,card:0,cash:0,app:0,etc:0,memo:'',exps:[],open:null,dep:0,cnt:null,posImg:null});
 
 function load(date){cur=Object.assign(blank(),JSON.parse(JSON.stringify(days[date]||{})));cur.date=date;
  ['card','cash','app','etc'].forEach(k=>$('s_'+k).value=cur[k]||'');$('memo').value=cur.memo||'';$('date').value=date;
@@ -166,15 +168,20 @@ function autosave(){readForm();if(sales(cur)||cur.exps.length||cur.memo||cur.pos
 async function render(){readForm();
  const box=$('exps');box.innerHTML='';
  for(const e of cur.exps){const row=document.createElement('div');row.className='exp';
-  const im=e.img?await idb('get',e.img):null;
+  const im=e.img?await idb('get',e.img):null;const lock=!unlocked&&(cur.closed||e.img||(e.items||[]).length>0);
   const its=(e.items||[]).slice(0,3).map(i=>i.name+(i.qty?' '+i.qty+(i.unit||''):'')).join(', ')+((e.items||[]).length>3?` 외 ${e.items.length-3}`:'');
-  row.innerHTML=(im?`<img src="${im}">`:'')+`<div class="m"><b>${won(e.amt)} <small>${esc(e.vendor||'')}</small></b><small>${e.cat} · ${e.pay||'현금'}${its?' · '+esc(its):e.note?' · '+esc(e.note):''}</small></div><button class="del">삭제</button>`;
+  row.innerHTML=(im?`<img src="${im}">`:'')+`<div class="m"><b>${won(e.amt)} <small>${esc(e.vendor||'')}</small></b><small>${e.cat} · ${e.pay||'현금'}${its?' · '+esc(its):e.note?' · '+esc(e.note):''}</small></div>${lock?'<span title="확정됨" style="padding:4px 8px">🔒</span>':'<button class="del">삭제</button>'}`;
   if(im)row.querySelector('img').onclick=()=>{$('mimg').src=im;$('modal').style.display='flex'};
-  row.querySelector('.del').onclick=async()=>{if(e.img)await idb('del',e.img);cur.exps=cur.exps.filter(x=>x!==e);autosave();render()};
+  const dbtn=row.querySelector('.del');if(dbtn)dbtn.onclick=async()=>{if(!confirm('이 지출을 삭제할까요?'))return;if(e.img)await idb('del',e.img);cur.exps=cur.exps.filter(x=>x!==e);autosave();render()};
   box.appendChild(row)}
  if(!cur.exps.length)box.innerHTML='<p style="color:var(--sub);margin:0">아직 지출이 없어요</p>';
  $('posThumb').innerHTML=cur.posImg?'<button class="ghost" id="posView">찍은 포스 영수증 보기</button>':'';
  if(cur.posImg)$('posView').onclick=async()=>{$('mimg').src=await idb('get',cur.posImg);$('modal').style.display='flex'};
+ const dayLock=!!cur.closed&&!unlocked;
+ ['s_card','s_cash','s_app','s_etc'].forEach(id=>$(id).readOnly=dayLock);
+ $('posBtn').disabled=dayLock;$('rcBtn').disabled=dayLock;
+ $('save').disabled=dayLock;$('save').textContent=cur.closed?'🔒 마감 확정됨':'마감 확정 (확정 후 수정 불가)';
+ $('lockNote').innerHTML=cur.closed?`<div class="warn" style="margin-bottom:12px">🔒 이날은 마감이 확정됐어요.${unlocked?' (정정 모드 — 고칠 수 있어요)':' 포스·매입 영수증과 매출 숫자는 고칠 수 없어요.'}</div>`:'';
  const S=sales(cur),E=spent(cur),F=food(cur),p=S?F/S*100:0;
  $('tsum').innerHTML=`<div><span>매출</span><b class="big">${won(S)}</b></div><div><span>지출</span><b class="big">${won(E)}</b></div><div style="grid-column:1/3"><span>순이익 (매출−지출)</span><b class="big ${S-E>=0?'pos':'neg'}">${won(S-E)}</b></div>`;
  $('ratio').innerHTML=S?`<small>식자재 비율 <b class="${p>set.goal?'neg':''}">${p.toFixed(1)}%</b> (기준 ${set.goal}%)${p>set.goal?' ⚠ 기준 초과':''}</small><div class="bar"><i style="width:${Math.min(100,p)}%"></i></div>`:'';
@@ -184,12 +191,14 @@ async function render(){readForm();
 
 ['s_card','s_cash','s_app','s_etc','memo','c_open','c_dep','c_cnt'].forEach(id=>$(id).addEventListener('input',()=>{render();autosave()}));
 $('date').onchange=e=>load(e.target.value);
-$('save').onclick=()=>{autosave();toast('마감 저장 완료 ✔')};
+$('save').onclick=()=>{if(cur.closed&&!unlocked)return;
+ if(!confirm('마감을 확정할까요?\n확정하면 포스 영수증 사진·매출 숫자·매입 영수증을 고칠 수 없어요.'))return;
+ cur.closed=true;autosave();render();toast('마감 확정 완료 🔒')};
 $('modal').onclick=()=>$('modal').style.display='none';
 $('e_cat').innerHTML=CATS.map(c=>`<option>${c}</option>`).join('');
 
 /* ---------- ① 포스 마감 영수증 ---------- */
-$('posBtn').onclick=()=>$('posIn').click();
+$('posBtn').onclick=()=>{if(cur.closed&&!unlocked)return toast('마감이 확정된 날은 다시 찍을 수 없어요');$('posIn').click()};
 $('posIn').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;const b=$('posBtn');busy(b,true);
  try{const img=await shrink(f);const id='p'+Date.now();await idb('put',id,img);
   if(cur.posImg)await idb('del',cur.posImg);cur.posImg=id;
@@ -201,7 +210,7 @@ $('posIn').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f)
  }catch(err){toast('사진 처리 실패')}finally{busy(b,false)}};
 
 /* ---------- ② 매입 영수증 ---------- */
-$('rcBtn').onclick=()=>$('rcIn').click();
+$('rcBtn').onclick=()=>{if(cur.closed&&!unlocked)return toast('마감이 확정된 날은 영수증을 추가할 수 없어요');$('rcIn').click()};
 $('rcIn').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;const b=$('rcBtn');busy(b,true);
  try{const img=await shrink(f);let r;
   try{r=await ai(`한국 식당이 식자재·물품을 사 온 거래명세서/영수증 사진이다. 읽은 내용을 JSON으로만 답해라. 숫자는 정수(쉼표 없이).
@@ -244,7 +253,7 @@ function openReceipt(r,img){
  const sync=()=>{R.vendor=$('r_ven').value;R.pay=$('r_pay').value;R.cat=$('r_cat').value;R.total=+$('r_tot').value||0};
  draw();$('sheet').style.display='block';scrollTo(0,0)}
 
-$('addExp').onclick=()=>{const amt=+$('e_amt').value;if(!amt)return toast('금액을 입력하세요');
+$('addExp').onclick=()=>{if(cur.closed&&!unlocked)return toast('마감이 확정된 날은 추가할 수 없어요');const amt=+$('e_amt').value;if(!amt)return toast('금액을 입력하세요');
  const v=$('e_ven').value.trim();if(v&&!vendors[v]){vendors[v]={phone:''};saveVP()}
  cur.exps.push({cat:$('e_cat').value,amt,note:$('e_note').value.trim(),vendor:v,pay:$('e_pay').value,items:[]});
  $('e_amt').value='';$('e_note').value='';autosave();render();toast('추가했어요')};
@@ -384,15 +393,17 @@ $('ordList').addEventListener('click',ev=>{const t=ev.target;
 
 /* ---------- 업체·품목 ---------- */
 function drawVen(){const names=Object.keys(vendors).sort();
- $('v-ven').innerHTML=`<div class="card"><h2>업체 추가</h2><div class="row"><input id="nv" placeholder="업체명"><input id="np" placeholder="전화번호(선택)" inputmode="tel"></div><div style="margin-top:8px"><button id="nvAdd">추가</button></div></div>
+ $('v-ven').innerHTML=`<div class="card" style="display:flex;justify-content:space-between;align-items:center;gap:8px"><small style="color:var(--sub)">삭제는 편집 모드에서만 가능해요</small><button class="${editVen?'':'ghost'}" id="edTog">${editVen?'편집 모드 끄기':'✏ 편집 모드'}</button></div>
+ <div class="card"><h2>업체 추가</h2><div class="row"><input id="nv" placeholder="업체명"><input id="np" placeholder="전화번호(선택)" inputmode="tel"></div><div style="margin-top:8px"><button id="nvAdd">추가</button></div></div>
  <div class="card"><h2>품목 추가</h2><div class="row"><input id="ni" placeholder="품목명 (예: 양파 20kg)"><select id="nvs">${names.map(v=>`<option>${esc(v)}</option>`).join('')}</select></div><div class="row" style="margin-top:6px"><input id="nu" placeholder="단위 (kg, 망…)"><button id="niAdd">추가</button></div></div>
- ${names.map(v=>{const ps=Object.entries(prods).filter(([k,p])=>p.vendor===v);return `<div class="card"><div class="ghd"><h2 style="margin:0">${esc(v)}</h2><button class="del" data-dv="${esc(v)}">업체 삭제</button></div>
+ ${names.map(v=>{const ps=Object.entries(prods).filter(([k,p])=>p.vendor===v);return `<div class="card"><div class="ghd"><h2 style="margin:0">${esc(v)}</h2>${editVen?`<button class="del" data-dv="${esc(v)}">업체 삭제</button>`:''}</div>
   <input data-ph="${esc(v)}" value="${esc(vendors[v].phone||'')}" placeholder="전화번호" inputmode="tel">
-  <div style="margin-top:8px">${ps.map(([k,p])=>`<span class="pill">${esc(p.name)}${p.unit?' · '+esc(p.unit):''}${p.price?' · '+p.price.toLocaleString('ko-KR')+'원':''} <a data-dp="${k}" style="color:var(--bad);cursor:pointer">✕</a></span>`).join('')||'<small style="color:var(--sub)">영수증을 찍으면 품목이 자동으로 쌓여요</small>'}</div></div>`}).join('')||'<div class="card"><small style="color:var(--sub)">아직 업체가 없어요. 매입 영수증을 찍으면 자동으로 만들어져요.</small></div>'}`;
+  <div style="margin-top:8px">${ps.map(([k,p])=>`<span class="pill">${esc(p.name)}${p.unit?' · '+esc(p.unit):''}${p.price?' · '+p.price.toLocaleString('ko-KR')+'원':''} ${editVen?`<a data-dp="${k}" style="color:var(--bad);cursor:pointer;padding:4px 6px">✕</a>`:''}</span>`).join('')||'<small style="color:var(--sub)">영수증을 찍으면 품목이 자동으로 쌓여요</small>'}</div></div>`}).join('')||'<div class="card"><small style="color:var(--sub)">아직 업체가 없어요. 매입 영수증을 찍으면 자동으로 만들어져요.</small></div>'}`;
  $('nvAdd').onclick=()=>{const n=$('nv').value.trim();if(!n)return;vendors[n]=Object.assign(vendors[n]||{},{phone:$('np').value.trim()});saveVP();drawVen()};
  $('niAdd').onclick=()=>{const n=$('ni').value.trim(),v=$('nvs').value;if(!n||!v)return toast('품목명과 업체를 정하세요');prods[nk(n)]={name:n,vendor:v,unit:$('nu').value.trim(),price:0};saveVP();drawVen()};
  document.querySelectorAll('[data-ph]').forEach(el=>el.onchange=()=>{vendors[el.dataset.ph].phone=el.value.trim();saveVP();toast('저장')});
- document.querySelectorAll('[data-dp]').forEach(el=>el.onclick=()=>{delete prods[el.dataset.dp];saveVP();drawVen()});
+ $('edTog').onclick=()=>{editVen=!editVen;drawVen()};
+ document.querySelectorAll('[data-dp]').forEach(el=>el.onclick=()=>{const p=prods[el.dataset.dp];if(!confirm((p?p.name:'이 품목')+' 품목을 삭제할까요?'))return;delete prods[el.dataset.dp];saveVP();drawVen()});
  document.querySelectorAll('[data-dv]').forEach(el=>el.onclick=()=>{const v=el.dataset.dv;if(!confirm(v+' 업체와 연결된 품목을 삭제할까요?'))return;delete vendors[v];Object.keys(prods).forEach(k=>{if(prods[k].vendor===v)delete prods[k]});saveVP();drawVen()})}
 
 /* ---------- 기록·월간 ---------- */
@@ -416,6 +427,7 @@ const keyStat=()=>{$('keyStat').innerHTML=set.key?`<b class="pos">✔ 저장됨<
 const keySave=()=>{set.key=$('apiKey').value.replace(/\s/g,'');saveSet();keyStat();$('ordMode').textContent=set.key?'AI 분석 사용 중':'AI 키가 없어 간이 분석으로 동작해요 (설정에서 키를 넣으면 더 정확해요)';toast(set.key?'키를 저장했어요 ✔':'키가 비어 있어요')};
 $('keySave').onclick=keySave;$('apiKey').addEventListener('input',keySave);$('apiKey').addEventListener('paste',()=>setTimeout(keySave,50));
 $('keyDel').onclick=()=>{set.key='';$('apiKey').value='';saveSet();keyStat();toast('키를 지웠어요')};keyStat();bind('model','model',v=>v.trim()||'gemini-flash-latest');bind('floatAmt','float',v=>+v||0);bind('goal','goal',v=>+v||35);bind('ordHead','shop',v=>v.trim()||'수라일미');
+$('unlockBtn').onclick=()=>{if(!unlocked&&!confirm('정정 모드를 켜면 확정된 영수증도 고치거나 지울 수 있어요. 켤까요?'))return;unlocked=!unlocked;$('unlockBtn').textContent=unlocked?'🔒 정정 모드 끄기 (지금 켜져 있어요)':'🔓 정정 모드 켜기';render();toast(unlocked?'정정 모드 켜짐':'정정 모드 꺼짐')};
 $('testAi').onclick=async()=>{try{const r=await ai('JSON으로만 답해라: {"ok":true}');toast(r.ok?'AI 연결 성공 ✔':'응답이 이상해요')}catch(e){toast(e.message)}};
 $('bk').onclick=async()=>{const imgs={};for(const k of await idb('keys'))imgs[k]=await idb('get',k);
  dl(`magam-backup-${today()}.json`,JSON.stringify({days,imgs,vendors,prods,orders,alias,conv,set:{...set,key:''}}),'application/json')};
@@ -428,7 +440,7 @@ $('rs').onchange=async e=>{const f=e.target.files[0];if(!f)return;try{const j=JS
 function dl(n,t,m){const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([t],{type:m}));a.download=n;a.click()}
 
 /* ---------- 탭 ---------- */
-function go(v){['today','order','ven','list','set'].forEach(x=>$('v-'+x).classList.toggle('hide',x!==v));document.querySelectorAll('nav button').forEach(b=>b.classList.toggle('on',b.dataset.v===v));if(v==='list')list();if(v==='ven')drawVen();if(v==='order')drawOrdList();scrollTo(0,0)}
+function go(v){['today','order','ven','list','set'].forEach(x=>$('v-'+x).classList.toggle('hide',x!==v));document.querySelectorAll('nav button').forEach(b=>b.classList.toggle('on',b.dataset.v===v));if(v==='list')list();if(v!=='ven')editVen=false;if(v==='ven')drawVen();if(v==='order')drawOrdList();scrollTo(0,0)}
 document.querySelectorAll('nav button').forEach(b=>b.onclick=()=>go(b.dataset.v));
 $('sub').textContent=new Date().toLocaleDateString('ko-KR',{month:'long',day:'numeric',weekday:'short'});
 load(today());drawOrdList();
