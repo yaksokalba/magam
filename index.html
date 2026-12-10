@@ -50,7 +50,7 @@ nav button{flex:1;background:none;color:var(--sub);border-radius:0;padding:14px 
   <input type="file" id="posIn" accept="image/*" capture="environment" class="hide">
   <div id="posThumb" style="margin-top:8px"></div>
   <div class="row"><div><label>카드</label><input type="number" inputmode="numeric" id="s_card" placeholder="0"></div><div><label>현금</label><input type="number" inputmode="numeric" id="s_cash" placeholder="0"></div></div>
-  <div class="row"><div><label>배달앱</label><input type="number" inputmode="numeric" id="s_app" placeholder="0"></div><div><label>기타(계좌이체 등)</label><input type="number" inputmode="numeric" id="s_etc" placeholder="0"></div></div>
+  <label>기타 (계좌이체 등)</label><input type="number" inputmode="numeric" id="s_etc" placeholder="0">
   <label>메모</label><input id="memo" placeholder="예: 단체 예약, 비 와서 한산">
  </div>
 
@@ -121,6 +121,7 @@ const CATS=['식자재','인건비','임대·관리비','공과금','소모품',
 let days=J('magam.days',{}),vendors=J('magam.vendors',{}),prods=J('magam.prods',{}),
     set=Object.assign({goal:35,float:0,key:'',model:'gemini-flash-latest',shop:'수라일미'},J('magam.set',{}));
 let cur=null,unlocked=false,editVen=false;
+try{Object.values(days).forEach(d=>{if(d.app){d.etc=(+d.etc||0)+(+d.app)}delete d.app});save()}catch{}
 let orders=J('magam.orders',[]),alias=J('magam.alias',{}),conv=J('magam.conv',{}),curRes=null;
 const saveOrd=()=>{localStorage.setItem('magam.orders',JSON.stringify(orders));localStorage.setItem('magam.alias',JSON.stringify(alias));localStorage.setItem('magam.conv',JSON.stringify(conv))};
 const fmt=n=>Math.round(n*100)/100,EPS=1e-9;
@@ -152,16 +153,16 @@ async function ai(prompt,dataUrl){
 const busy=(b,on,txt)=>{if(on){b.dataset.t=b.textContent;b.textContent=txt||'AI가 읽는 중…';b.disabled=true}else{b.textContent=b.dataset.t;b.disabled=false}};
 
 /* ---------- 계산 ---------- */
-const sales=d=>(+d.card||0)+(+d.cash||0)+(+d.app||0)+(+d.etc||0);
+const sales=d=>(+d.card||0)+(+d.cash||0)+(+d.etc||0);
 const spent=d=>(d.exps||[]).reduce((a,e)=>a+e.amt,0);
 const food=d=>(d.exps||[]).filter(e=>e.cat==='식자재').reduce((a,e)=>a+e.amt,0);
 const cashExp=d=>(d.exps||[]).filter(e=>e.pay==='현금').reduce((a,e)=>a+e.amt,0);
-const blank=()=>({closed:false,card:0,cash:0,app:0,etc:0,memo:'',exps:[],open:null,dep:0,cnt:null,posImg:null});
+const blank=()=>({closed:false,card:0,cash:0,etc:0,memo:'',exps:[],open:null,dep:0,cnt:null,posImg:null});
 
 function load(date){cur=Object.assign(blank(),JSON.parse(JSON.stringify(days[date]||{})));cur.date=date;
- ['card','cash','app','etc'].forEach(k=>$('s_'+k).value=cur[k]||'');$('memo').value=cur.memo||'';$('date').value=date;
+ ['card','cash','etc'].forEach(k=>$('s_'+k).value=cur[k]||'');$('memo').value=cur.memo||'';$('date').value=date;
  $('c_open').value=cur.open??'';$('c_open').placeholder=set.float||0;$('c_dep').value=cur.dep||'';$('c_cnt').value=cur.cnt??'';render()}
-function readForm(){['card','cash','app','etc'].forEach(k=>cur[k]=+$('s_'+k).value||0);cur.memo=$('memo').value;
+function readForm(){['card','cash','etc'].forEach(k=>cur[k]=+$('s_'+k).value||0);cur.memo=$('memo').value;
  cur.open=$('c_open').value===''?null:+$('c_open').value;cur.dep=+$('c_dep').value||0;cur.cnt=$('c_cnt').value===''?null:+$('c_cnt').value}
 function autosave(){readForm();if(sales(cur)||cur.exps.length||cur.memo||cur.posImg){const{date,...d}=cur;days[cur.date]=d;save()}}
 
@@ -178,7 +179,7 @@ async function render(){readForm();
  $('posThumb').innerHTML=cur.posImg?'<button class="ghost" id="posView">찍은 포스 영수증 보기</button>':'';
  if(cur.posImg)$('posView').onclick=async()=>{$('mimg').src=await idb('get',cur.posImg);$('modal').style.display='flex'};
  const dayLock=!!cur.closed&&!unlocked;
- ['s_card','s_cash','s_app','s_etc'].forEach(id=>$(id).readOnly=dayLock);
+ ['s_card','s_cash','s_etc'].forEach(id=>$(id).readOnly=dayLock);
  $('posBtn').disabled=dayLock;$('rcBtn').disabled=dayLock;
  $('save').disabled=dayLock;$('save').textContent=cur.closed?'🔒 마감 확정됨':'마감 확정 (확정 후 수정 불가)';
  $('lockNote').innerHTML=cur.closed?`<div class="warn" style="margin-bottom:12px">🔒 이날은 마감이 확정됐어요.${unlocked?' (정정 모드 — 고칠 수 있어요)':' 포스·매입 영수증과 매출 숫자는 고칠 수 없어요.'}</div>`:'';
@@ -189,7 +190,7 @@ async function render(){readForm();
  $('cashBox').innerHTML=`<div class="sum"><div><span>시작 시제</span><b>${won(open)}</b></div><div><span>+ 현금 매출</span><b>${won(cur.cash)}</b></div><div><span>− 현금 지출</span><b>${won(ce)}</b></div><div><span>− 입금·회수</span><b>${won(cur.dep)}</b></div><div style="grid-column:1/3"><span>예상 남은 현금</span><b class="big">${won(remain)}</b></div></div>`;
  $('cashDiff').innerHTML=cur.cnt==null?'':(()=>{const d=cur.cnt-remain;return d===0?'<b class="pos">장부와 딱 맞아요 ✔</b>':`<b class="${d>0?'pos':'neg'}">${d>0?'+':''}${d.toLocaleString('ko-KR')}원 ${d>0?'남음':'부족'}</b> (장부 ${won(remain)} / 실제 ${won(cur.cnt)})`})()}
 
-['s_card','s_cash','s_app','s_etc','memo','c_open','c_dep','c_cnt'].forEach(id=>$(id).addEventListener('input',()=>{render();autosave()}));
+['s_card','s_cash','s_etc','memo','c_open','c_dep','c_cnt'].forEach(id=>$(id).addEventListener('input',()=>{render();autosave()}));
 $('date').onchange=e=>load(e.target.value);
 $('save').onclick=()=>{if(cur.closed&&!unlocked)return;
  if(!confirm('마감을 확정할까요?\n확정하면 포스 영수증 사진·매출 숫자·매입 영수증을 고칠 수 없어요.'))return;
@@ -203,9 +204,9 @@ $('posIn').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f)
  try{const img=await shrink(f);const id='p'+Date.now();await idb('put',id,img);
   if(cur.posImg)await idb('del',cur.posImg);cur.posImg=id;
   let r;try{r=await ai(`한국 식당 포스(POS) 일 마감 영수증 사진이다. 결제수단별 매출을 읽어 JSON으로만 답해라. 숫자는 원 단위 정수(쉼표 없이). 없으면 0.
-{"card":카드 결제 합계,"cash":현금 결제 합계(현금영수증 포함),"app":배달앱·간편결제·상품권 등 외부 정산 합계,"etc":계좌이체 등 위에 없는 합계,"total":총매출,"date":"YYYY-MM-DD 또는 빈 문자열"}
+{"card":카드 결제 합계,"cash":현금 결제 합계(현금영수증 포함),"etc":계좌이체·간편결제·상품권 등 카드와 현금이 아닌 나머지 합계,"total":총매출,"date":"YYYY-MM-DD 또는 빈 문자열"}
 총매출(total)과 항목 합이 다르면 영수증에 적힌 값을 우선하고 차이는 etc에 넣어라. 환불·취소는 차감 후 값을 써라.`,img)}catch(err){autosave();render();return toast(err.message)}
-  ['card','cash','app','etc'].forEach(k=>$('s_'+k).value=Math.max(0,Math.round(+r[k]||0))||'');
+  ['card','cash','etc'].forEach(k=>$('s_'+k).value=Math.max(0,Math.round(+r[k]||0))||'');
   autosave();render();toast(`읽었어요: 총 ${won(r.total||sales(cur))} — 숫자를 확인하세요`);
  }catch(err){toast('사진 처리 실패')}finally{busy(b,false)}};
 
@@ -431,8 +432,8 @@ $('unlockBtn').onclick=()=>{if(!unlocked&&!confirm('정정 모드를 켜면 확�
 $('testAi').onclick=async()=>{try{const r=await ai('JSON으로만 답해라: {"ok":true}');toast(r.ok?'AI 연결 성공 ✔':'응답이 이상해요')}catch(e){toast(e.message)}};
 $('bk').onclick=async()=>{const imgs={};for(const k of await idb('keys'))imgs[k]=await idb('get',k);
  dl(`magam-backup-${today()}.json`,JSON.stringify({days,imgs,vendors,prods,orders,alias,conv,set:{...set,key:''}}),'application/json')};
-$('csv').onclick=()=>{const m=$('date').value.slice(0,7);let o='﻿날짜,카드,현금,배달앱,기타,매출합계,지출합계,식자재,순이익,메모\n';
- Object.keys(days).filter(k=>k.startsWith(m)).sort().forEach(k=>{const d=days[k];o+=[k,d.card,d.cash,d.app,d.etc,sales(d),spent(d),food(d),sales(d)-spent(d),'"'+(d.memo||'').replace(/"/g,'""')+'"'].join(',')+'\n'});
+$('csv').onclick=()=>{const m=$('date').value.slice(0,7);let o='﻿날짜,카드,현금,기타,매출합계,지출합계,식자재,순이익,메모\n';
+ Object.keys(days).filter(k=>k.startsWith(m)).sort().forEach(k=>{const d=days[k];o+=[k,d.card,d.cash,d.etc,sales(d),spent(d),food(d),sales(d)-spent(d),'"'+(d.memo||'').replace(/"/g,'""')+'"'].join(',')+'\n'});
  dl(`magam-${m}.csv`,o,'text/csv')};
 $('rs').onchange=async e=>{const f=e.target.files[0];if(!f)return;try{const j=JSON.parse(await f.text());if(!j.days)throw 0;
  if(!confirm('현재 데이터를 백업 파일 내용으로 덮어쓸까요?'))return;days=j.days;save();vendors=j.vendors||vendors;prods=j.prods||prods;saveVP();orders=j.orders||orders;alias=j.alias||alias;conv=j.conv||conv;saveOrd();
